@@ -51,14 +51,25 @@ export async function toCanvas(file: Blob, max = 720): Promise<HTMLCanvasElement
 
 /* ---------- CLIP, running on this device ---------- */
 /* eslint-disable @typescript-eslint/no-explicit-any -- loaded from a pinned CDN build, so it has no local types */
-const RUNTIME = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.5";
+const RUNTIME = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.5/dist/transformers.min.js";
 const MODEL = "Xenova/mobileclip_s0";
+// Keep both encoders and their preprocessing files on the same immutable revision.
+const revision = "757d59c9c6870a76a4b0306f05f5061bca15c39f";
+
+async function loadClip() {
+  const runtime: any = await import(/* @vite-ignore */ /* webpackIgnore: true */ RUNTIME);
+  runtime.env.allowLocalModels = false;
+  return runtime;
+}
+
 let words: Promise<(text: string) => Promise<string>> | null = null;
 let sight: Promise<(photo: string) => Promise<string>> | null = null;
 
 function pack(vec: Float32Array): string {
+  if (vec.length !== 512) throw new Error("Unexpected matching model output size.");
   let top = 0;
   for (const x of vec) top = Math.max(top, Math.abs(x));
+  if (!Number.isFinite(top) || !top) throw new Error("Invalid matching model output.");
   const ints = Int8Array.from(vec, (x) => Math.round((x / top) * 127));
   return btoa(String.fromCharCode(...new Uint8Array(ints.buffer)));
 }
@@ -66,10 +77,10 @@ function pack(vec: Float32Array): string {
 /** CLIP embedding of a description. The first call downloads about 43 MB, then it's cached. */
 export async function embedText(text: string): Promise<string> {
   words ??= (async () => {
-    const T: any = await import(/* @vite-ignore */ /* webpackIgnore: true */ RUNTIME);
+    const T = await loadClip();
     const [tokenizer, model] = await Promise.all([
-      T.AutoTokenizer.from_pretrained(MODEL),
-      T.CLIPTextModelWithProjection.from_pretrained(MODEL, { dtype: "q8" }),
+      T.AutoTokenizer.from_pretrained(MODEL, { revision }),
+      T.CLIPTextModelWithProjection.from_pretrained(MODEL, { revision, dtype: "q8" }),
     ]);
     return async (s: string) => {
       const out = await model(tokenizer([`a photo of ${s}`], { padding: "max_length", truncation: true }));
@@ -87,13 +98,20 @@ export async function embedText(text: string): Promise<string> {
 /** CLIP embedding of a photo. The first call downloads about 46 MB, then it's cached. */
 export async function embedPhoto(dataUrl: string): Promise<string> {
   sight ??= (async () => {
-    const T: any = await import(/* @vite-ignore */ /* webpackIgnore: true */ RUNTIME);
+    const T = await loadClip();
     const [processor, model] = await Promise.all([
-      T.AutoProcessor.from_pretrained(MODEL),
+      T.AutoProcessor.from_pretrained(MODEL, { revision }),
       // The compressed vision model can't tell items apart, so this one stays at full precision
-      T.CLIPVisionModelWithProjection.from_pretrained(MODEL, { dtype: "fp32" }),
+      T.CLIPVisionModelWithProjection.from_pretrained(MODEL, { revision, dtype: "fp32" }),
     ]);
-    return async (src: string) => pack((await model(await processor(await T.RawImage.read(src)))).image_embeds.data);
+    return async (src: string) => {
+      // Search and report forms both produce base64 JPEGs. Read the bytes locally
+      // instead of asking the runtime to fetch a data: URL under connect-src.
+      const bytes = Uint8Array.from(atob(src.slice(src.indexOf(",") + 1)), c => c.charCodeAt(0));
+      const image = await T.RawImage.fromBlob(new Blob([bytes], { type: "image/jpeg" }));
+      const out = await model(await processor(image));
+      return pack(out.image_embeds.data);
+    };
   })();
   try {
     return await (await sight)(dataUrl);
