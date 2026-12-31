@@ -28,6 +28,20 @@ export default defineConfig(async ({ command }) => {
   return {
     // Keep vinext’s client prefetch queue out of the dependency prebundle.
     optimizeDeps: { exclude: ["next/link"] },
+    // Keep the map lazy and split Three.js core from the WebGL renderer.
+    environments: {
+      client: {
+        build: {
+          rolldownOptions: {
+            output: {
+              codeSplitting: {
+                groups: [{ name: "three-core", test: /[/\\]three[/\\]build[/\\]three\.core\.js$/ }],
+              },
+            },
+          },
+        },
+      },
+    },
     plugins: [
       vinext(),
       // Rolldown can fold this dynamic import into the client entry and lose the
