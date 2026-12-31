@@ -2,11 +2,9 @@ import { existsSync } from "node:fs";
 import vinext from "vinext";
 import { packCampus } from "./scripts/vite/pack-campus.mjs";
 import { defineConfig } from "vite";
-import { readExecutionProfile } from "./scripts/execution-profile.mjs";
 import { configureToolEnvironment } from "./scripts/tool-environment.mjs";
 
 const LOCAL_DATABASE_ID = "00000000-0000-4000-8000-000000000000";
-const managedLinux = readExecutionProfile() === "managed-linux";
 
 const localBindingConfig = {
   main: "./worker/index.ts",
@@ -28,9 +26,6 @@ export default defineConfig(async ({ command }) => {
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 
   return {
-    server: {
-      ...(managedLinux ? { host: "0.0.0.0", allowedHosts: ["terminal.local"] } : {}),
-    },
     plugins: [
       vinext(),
       // Rolldown can fold this dynamic import into the client entry and lose the
