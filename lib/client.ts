@@ -56,9 +56,30 @@ const MODEL = "Xenova/mobileclip_s0";
 // Keep both encoders and their preprocessing files on the same immutable revision.
 const revision = "757d59c9c6870a76a4b0306f05f5061bca15c39f";
 
+// The model host returns 404 for requests with a workers.dev referrer.
+// Limit the referrer policy to these pinned public assets. Cache storage is optional.
+const modelCache = {
+  async match(url: string) {
+    if (!url.startsWith(`https://huggingface.co/${MODEL}/resolve/${revision}/`)) return;
+    const cache = await globalThis.caches?.open("unlost-mobileclip").catch(() => undefined);
+    const hit = await cache?.match(url).catch(() => undefined);
+    if (hit) return hit;
+    const response = await fetch(url, { referrerPolicy: "no-referrer", credentials: "omit" });
+    if (response.status !== 200) return;
+    if (cache) void this.put(url, response.clone()).catch(() => undefined);
+    return response;
+  },
+  async put(url: string, response: Response) {
+    const cache = await globalThis.caches?.open("unlost-mobileclip");
+    await cache?.put(url, response);
+  },
+};
+
 async function loadClip() {
   const runtime: any = await import(/* @vite-ignore */ /* webpackIgnore: true */ RUNTIME);
   runtime.env.allowLocalModels = false;
+  runtime.env.useCustomCache = true;
+  runtime.env.customCache = modelCache;
   return runtime;
 }
 
