@@ -1,0 +1,296 @@
+"use client";
+
+import Image from "next/image";
+import { useCallback, useState } from "react";
+import { MAX_CLAIM_ATTEMPTS, type CaseDetail, type ClaimView } from "../lib/campus";
+import { ago, api, messageOf, useLoad } from "../lib/client";
+import { useApp } from "./app-context";
+import { Dialog } from "./Dialog";
+import { Icon } from "./Icons";
+import { ItemArt } from "./ItemArt";
+import { PhotoField } from "./PhotoField";
+import { useTear } from "./Tear";
+
+const STATUS: Record<string, string> = {
+  Pending: "Waiting for the finder",
+  NeedsPhoto: "Older photo needed",
+  Approved: "Approved",
+  Rejected: "Not approved",
+  Returned: "Returned",
+};
+
+export function CaseSheet({ id, onClose, onChanged, onFoundIt }: {
+  id: string;
+  onClose: () => void;
+  onChanged: () => void;
+  onFoundIt: (category: string) => void;
+}) {
+  const { email, notes, withUser, toast } = useApp();
+  const [data, setData] = useState<CaseDetail | null>(null);
+  const [error, setError] = useState("");
+  const newest = notes[0]?.id;
+
+  const load = useCallback(async () => {
+    try {
+      setData(await api<CaseDetail>(`/api/items?id=${encodeURIComponent(id)}`));
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  }, [id]);
+
+  // Reload when the case, the viewer or their alerts change
+  useLoad(load, `${email} ${newest}`);
+
+  /** Runs one change, reports the result, then refreshes the case. */
+  const act = async (url: string, method: string, body: unknown, done?: string) => {
+    setError("");
+    try {
+      const res = await api<{ message?: string } | undefined>(url, method, body);
+      toast(res?.message ?? done ?? "Saved");
+      await load();
+      onChanged();
+      return true;
+    } catch (e) {
+      setError(messageOf(e));
+      return false;
+    }
+  };
+
+  if (!data) {
+    return <Dialog title="Case" onClose={onClose}><p className="lead" role="status">{error || "Opening case…"}</p></Dialog>;
+  }
+
+  const { item, claims, events } = data;
+  const closed = item.status === "Returned";
+  const link = `${window.location.origin}/?case=${encodeURIComponent(item.id)}`;
+  const shareText = `${item.kind}: ${item.title}, ${item.place}. ${item.kind === "Found" ? "Is it yours?" : "Have you seen it?"} ${link}`;
+  const live = claims.find((c) => ["Pending", "NeedsPhoto", "Approved", "Returned"].includes(c.status));
+
+  return (
+    <Dialog title={item.title} wide onClose={onClose}>
+      <div className="case">
+        <div className="case-side">
+          <div className="case-photo">
+            <ItemArt category={item.category} photo={item.photo} full />
+            {closed && <span className="stamp">Returned</span>}
+          </div>
+          {!item.photo && <p className="hint">Illustration, not a photo of this item</p>}
+          <ol className="trail" aria-label="What’s happened so far">
+            {events.map((e, i) => <li key={i}><span>{e.note}</span><time>{ago(e.created)}</time></li>)}
+          </ol>
+        </div>
+
+        <div className="case-main">
+          <p className="case-meta"><span className="holo-code">{item.caseCode}</span> {item.kind} {item.date.split("-").reverse().join("/")}, {item.timeApprox}</p>
+          <h2 className="sheet-title">{item.title}</h2>
+          <p className="case-place"><Icon name="pin" /> {item.place}</p>
+          {item.details && <p className="lead">{item.details}</p>}
+          {error && <p className="error" role="alert">{error}</p>}
+
+          {item.mine && item.kind === "Found" && <Finder data={data} act={act} />}
+
+          {!item.mine && item.kind === "Found" && !closed && !live && (
+            claims.length >= MAX_CLAIM_ATTEMPTS ? (
+              <div className="panel"><h3>No attempts left</h3><p>You’ve used all three tries on this item.</p></div>
+            ) : !email ? (
+              <button className="pill spark" onClick={() => withUser(() => {})}>Sign in to claim</button>
+            ) : <ClaimForm
+              key={claims.length}
+              lost={data.myLost}
+              declined={claims.some((c) => c.status === "Rejected")}
+              onSend={(answer, lostReportId) => withUser(() => void act("/api/claims", "POST", { reportId: item.id, answer, lostReportId }, "Sent privately to the finder"))}
+            />
+          )}
+          {!item.mine && live && <MyClaim claim={live} title={item.title} act={act} />}
+
+          {!item.mine && item.kind === "Lost" && !closed && (
+            <div className="panel">
+              <p>Seen this? Report it as found and we’ll tell the owner.</p>
+              <button className="pill spark" onClick={() => onFoundIt(item.category)}>I found this <span className="ar" /></button>
+            </div>
+          )}
+          {item.mine && item.kind === "Lost" && !closed && (
+            <div className="panel"><p>We’re watching every new report. You’ll get an alert as soon as something looks like yours.</p></div>
+          )}
+
+          <div className="case-actions">
+            {!closed && <a className="pill ghost small" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a>}
+            {!closed && (
+              <button className="pill ghost small" onClick={() => navigator.clipboard.writeText(link).then(() => toast("Link copied"), () => toast(link))}>Copy link</button>
+            )}
+            {item.mine && !closed && <Remove onRemove={async () => { if (await act(`/api/items?id=${item.id}`, "DELETE", undefined, "Report removed")) onClose(); }} />}
+          </div>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+type Act = (url: string, method: string, body: unknown, done?: string) => Promise<boolean>;
+
+function Remove({ onRemove }: { onRemove: () => void }) {
+  const [sure, setSure] = useState(false);
+  return sure
+    ? <button className="pill small danger" onClick={onRemove}>Yes, remove it for good</button>
+    : <button className="link" onClick={() => setSure(true)}>Remove report</button>;
+}
+
+export function PracticeClaim({ onClose }: { onClose: () => void }) {
+  const [answer, setAnswer] = useState("");
+  return (
+    <Dialog title="Practice claim" onClose={onClose}>
+      <h2 className="sheet-title">Practice claim</h2>
+      <p className="lead">Imagine the black calculator is yours. This example stays on this device.</p>
+      {answer ? (
+        <div className="panel">
+          <h3>What the finder sees</h3>
+          <p className="quote">{answer}</p>
+          <p>The finder compares this with the hidden detail. They can ask for an older photo before approving pickup.</p>
+          <button className="pill spark" onClick={onClose}>Done</button>
+        </div>
+      ) : <ClaimForm lost={[]} declined={false} practice onSend={setAnswer} />}
+    </Dialog>
+  );
+}
+
+function ClaimForm({ lost, practice, declined, onSend }: {
+  lost: CaseDetail["myLost"];
+  practice?: boolean;
+  declined: boolean;
+  onSend: (answer: string, lostReportId: string) => void;
+}) {
+  const [answer, setAnswer] = useState("");
+  const [linked, setLinked] = useState("");
+  return (
+    <form className="panel form" onSubmit={(e) => { e.preventDefault(); if (answer.trim()) onSend(answer.trim(), linked === "none" ? "" : linked); }}>
+      <h3>Is it yours?</h3>
+      {declined && <p className="hint">Your last claim wasn’t approved. You can try again with more detail.</p>}
+      <label className="field">Describe something the photo doesn’t show
+        <textarea required rows={2} maxLength={500} value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="A mark, a sticker, what’s inside…" />
+      </label>
+      {lost.length > 0 && (
+        <label className="field">Your lost report
+          <select required value={linked} onChange={(e) => setLinked(e.target.value)}>
+            <option value="" disabled>Choose which report to close on pickup</option>
+            <option value="none">Not linked</option>
+            {lost.map((l) => <option key={l.id} value={l.id}>{l.caseCode}: {l.title}</option>)}
+          </select>
+        </label>
+      )}
+      <button className="pill spark" disabled={!answer.trim() || (lost.length > 0 && !linked)}>
+        {practice ? "Preview my answer" : "Send to the finder"}
+      </button>
+      <p className="fine"><Icon name="lock" /> {practice ? "No claim will be sent." : "Only the finder reads your answer."}</p>
+    </form>
+  );
+}
+
+function MyClaim({ claim, title, act }: { claim: ClaimView; title: string; act: Act }) {
+  const [photo, setPhoto] = useState("");
+  const [torn, setTorn] = useState(false);
+  const confirm = () => act("/api/claims", "PATCH", { id: claim.id, action: "confirm" });
+  // Let the stub fall before the case closes, and put it back if closing fails
+  const tear = useTear(() => { setTorn(true); setTimeout(() => void confirm().then((ok) => { if (!ok) setTorn(false); }), 900); });
+  if (claim.status === "Approved") {
+    if (!claim.deskLocation && !claim.codeChecked) {
+      return <div className="panel"><h3>Waiting for pickup point</h3><p>We’ll alert you when the finder adds it.</p></div>;
+    }
+    const pass = (
+      <div className="pass">
+        <div className="pass-top"><span>Pickup pass</span><span>Works once</span></div>
+        <strong>{claim.codeChecked ? "Checked" : claim.pickupCode}</strong>
+        <dl><dt>Collect from</dt><dd>{claim.deskLocation || "The finder will add a place soon"}</dd></dl>
+        {claim.codeChecked ? (
+          <button className="pill dark" disabled={torn} onClick={() => void confirm()}>I’ve got my {title.toLowerCase()} <span className="ar" /></button>
+        ) : (
+          <p>Show this code to the finder. They check it before handing anything over.</p>
+        )}
+      </div>
+    );
+    if (!claim.codeChecked) return pass;
+    return <div className={`tear-pass ${torn ? "torn" : ""}`}>{pass}<div className="tix-stub" {...tear} aria-hidden="true"><b>Got<br />it</b><span>Drag to tear</span></div></div>;
+  }
+  return (
+    <div className="panel form">
+      <h3>{STATUS[claim.status]}</h3>
+      <p className="quote">{claim.answer}</p>
+      {claim.status === "Pending" && <p className="hint">We’ll alert you the moment they decide.</p>}
+      {claim.status === "Returned" && <p className="hint">Case closed. Your code can’t be used again.</p>}
+      {claim.status === "Returned" && (claim.thanked ? <p className="mention yes">You sent the finder a stamp.</p> : <Thank onSend={(note) => act("/api/stamps", "POST", { claimId: claim.id, note })} />)}
+      {claim.status === "NeedsPhoto" && (
+        <form className="form" onSubmit={(e) => { e.preventDefault(); void act("/api/claims", "PATCH", { id: claim.id, action: "add-photo", photo }); }}>
+          <PhotoField label="Add an older photo" hint="Any picture from before you lost it. Only the finder sees it." required onChange={setPhoto} />
+          <button className="pill spark" disabled={!photo}>Send photo</button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+const THANKS = ["You saved my day", "I owe you a chai", "Didn’t think I’d see this again"];
+
+function Thank({ onSend }: { onSend: (note: string) => Promise<boolean> }) {
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <form className="form thank" onSubmit={(e) => { e.preventDefault(); setBusy(true); void onSend(note).finally(() => setBusy(false)); }}>
+      <label className="field">Send the finder a thank-you stamp
+        <input required maxLength={100} value={note} onChange={(e) => setNote(e.target.value)} placeholder="A few words for the back" />
+      </label>
+      <div className="row">{THANKS.map((t) => <button type="button" key={t} className="chip" onClick={() => setNote(t)}>{t}</button>)}</div>
+      <button className="pill spark" disabled={busy}>Send stamp</button>
+      <p className="fine"><Icon name="lock" /> Only the finder sees it.</p>
+    </form>
+  );
+}
+
+function Finder({ data, act }: { data: CaseDetail; act: Act }) {
+  const { item, claims } = data;
+  const [desk, setDesk] = useState(data.deskLocation ?? "");
+  const [code, setCode] = useState("");
+  const closed = item.status === "Returned";
+  const pickupSaved = Boolean(data.deskLocation?.trim()) && desk.trim() === data.deskLocation;
+  const hasPass = claims.some((c) => c.status === "Approved");
+  const decide = (c: ClaimView, action: string, extra = {}) => act("/api/claims", "PATCH", { id: c.id, action, ...extra });
+
+  return (
+    <>
+      <div className="secret"><span><Icon name="lock" /> Your hidden detail</span><strong>{data.hiddenClue}</strong></div>
+      {!closed && (
+        <form className="inline" onSubmit={(e) => { e.preventDefault(); void act("/api/items", "PATCH", { id: item.id, deskLocation: desk }, "Pickup point updated"); }}>
+          <label className="field">Pickup point<input required maxLength={160} value={desk} onChange={(e) => setDesk(e.target.value)} /></label>
+          <button className="pill light small">Update</button>
+        </form>
+      )}
+      {!closed && !pickupSaved && <p className="hint">Save a pickup point with Update before approving a claim.</p>}
+      <h3 className="claims-head">{claims.length ? `${claims.length} ${claims.length === 1 ? "claim" : "claims"}` : "No claims yet"}</h3>
+      {claims.map((c) => (
+        <article key={c.id} className="claim">
+          <header><b>{c.student?.name || c.who}</b><span>{STATUS[c.status]}, {ago(c.created)}</span></header>
+          <p className="who">{[c.student?.branch, c.student?.roll && `Roll no. ${c.student.roll}`, c.student?.year, c.student?.name && c.who].filter(Boolean).join(", ")}</p>
+          <p className="quote">{c.answer}</p>
+          {["Pending", "NeedsPhoto"].includes(c.status) && (
+            <p className={`mention ${c.mentions?.length ? "yes" : ""}`}>
+              {c.mentions?.length ? `Mentions ${c.mentions.join(", ")} from your hidden detail` : "Doesn’t use any word from your hidden detail"}
+            </p>
+          )}
+          {c.hasEvidence && <Image unoptimized width={220} height={220} className="evidence" src={`/api/claims?evidence=${c.id}`} alt="Older photo sent by the claimant" />}
+          {["Pending", "NeedsPhoto"].includes(c.status) && !closed && (
+            <div className="row">
+              <button className="pill spark small" disabled={!pickupSaved || hasPass} onClick={() => void decide(c, "approve")}>Approve</button>
+              {c.status === "Pending" && !c.hasEvidence && <button className="pill ghost small" onClick={() => void decide(c, "request-photo")}>Ask for older photo</button>}
+              <button className="link" onClick={() => void decide(c, "reject")}>Decline</button>
+            </div>
+          )}
+          {c.status === "Approved" && !c.codeChecked && pickupSaved && (
+            <form className="inline" onSubmit={(e) => { e.preventDefault(); void decide(c, "check-code", { code }); }}>
+              <label className="field">Their pickup code<input className="code-input" required value={code} maxLength={7} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="A1B-234" autoCapitalize="characters" autoComplete="off" /></label>
+              <button className="pill spark small">Check code</button>
+            </form>
+          )}
+          {c.status === "Approved" && c.codeChecked && <p className="mention yes">Code checked. Waiting for them to confirm they have it.</p>}
+        </article>
+      ))}
+    </>
+  );
+}

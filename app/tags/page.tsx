@@ -1,0 +1,85 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useApp } from "../../components/app-context";
+import { Header } from "../../components/Header";
+import { QrCode } from "../../components/QrCode";
+import type { TagView } from "../../lib/campus";
+import { ago, api, messageOf, useLoad } from "../../lib/client";
+
+export default function TagsPage() {
+  const { email, ready, notes, withUser, toast } = useApp();
+  const [tags, setTags] = useState<TagView[] | null>(null);
+  const [label, setLabel] = useState("");
+  const [printing, setPrinting] = useState("");
+  const newest = notes[0]?.id;
+
+  const load = useCallback(async () => {
+    setTags(email ? await api<TagView[]>("/api/qr").catch(() => null) : null);
+  }, [email]);
+  useLoad(load, newest);
+
+  // Print once the chosen tags are marked, then clear the marks
+  useEffect(() => {
+    if (!printing) return;
+    const done = () => setPrinting("");
+    window.addEventListener("afterprint", done, { once: true });
+    window.print();
+    return () => window.removeEventListener("afterprint", done);
+  }, [printing]);
+
+  const make = (e: React.FormEvent) => {
+    e.preventDefault();
+    withUser(async () => {
+      try {
+        await api("/api/qr", "POST", { action: "register", label });
+        setLabel("");
+        toast("Tag ready to print");
+        // Signing in reloads the list itself; this covers people already signed in
+        setTags(await api<TagView[]>("/api/qr"));
+      } catch (err) {
+        toast(messageOf(err));
+      }
+    });
+  };
+
+  const linkFor = (t: TagView) => `${window.location.origin}/t/${t.token}`;
+
+  return (
+    <>
+      <Header />
+      <main className="page shell">
+        <h1 className="big">QR tags</h1>
+        <p className="page-sub">Print one, stick it on, forget about it. If someone finds it they scan, tap a place, and you hear about it.</p>
+        <form className="inline make" onSubmit={make}>
+          <label className="field">What’s it for?<input required maxLength={50} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Earbud case" /></label>
+          <button className="pill spark small">Make a tag</button>
+        </form>
+        {ready && !email && <p className="hint">You’ll sign in with your institute Google account first, so alerts reach you.</p>}
+        {tags && tags.length > 1 && <button className="pill ghost small" onClick={() => setPrinting("all")}>Print all active tags</button>}
+        <div className="tag-list">
+          {tags?.map((t) => (
+            <article key={t.id} className={`tag ${t.active ? "" : "off"}`}>
+              <div className={`print-me sticker-card ${printing === "all" ? (t.active ? "go" : "") : printing === t.id ? "go" : ""}`}>
+                <QrCode value={linkFor(t)} />
+                <b>Found this?</b><span>Scan to tell the owner</span><small>{t.tagCode}</small>
+              </div>
+              <div className="tag-info">
+                <h2>{t.label}</h2>
+                <p className="hint">{t.active ? "Active" : "Switched off. Scans don’t reach you."}</p>
+                <div className="row">
+                  {t.active && <button className="pill light small" onClick={() => setPrinting(t.id)}>Print</button>}
+                  <button className="pill ghost small" onClick={async () => {
+                    try { await api("/api/qr", "PATCH", { id: t.id, active: !t.active }); await load(); toast(t.active ? "Tag switched off" : "Tag switched on"); } catch (e) { toast(messageOf(e)); }
+                  }}>{t.active ? "Switch off" : "Switch on"}</button>
+                  <a className="link" href={linkFor(t)} target="_blank" rel="noreferrer">See what finders see</a>
+                </div>
+                {t.scans.length > 0 && <ol className="trail">{t.scans.map((s, i) => <li key={i}><span>{s.location}</span><time>{ago(s.created)}</time></li>)}</ol>}
+              </div>
+            </article>
+          ))}
+        </div>
+      </main>
+    </>
+  );
+}

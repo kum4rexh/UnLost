@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "unlost",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-05-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "campusfix-db",
+      "database_id": "ff56c7de-a1fa-4f9a-b16d-057a999314d3"
+    }
+  ],
+  "vars": {
+    "VAPID_SUBJECT": "mailto:bcs_2026052@iiitm.ac.in"
+  }
+}

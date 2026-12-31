@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="270" viewBox="0 0 1200 270">
+  <defs>
+    <radialGradient id="fgBg" cx="50%" cy="0%" r="85%">
+      <stop offset="0%" stop-color="#133d47"/>
+      <stop offset="55%" stop-color="#091b22"/>
+      <stop offset="100%" stop-color="#061014"/>
+    </radialGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ff6a3f"/>
+      <stop offset="100%" stop-color="#ff4f24"/>
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#102c36"/>
+      <stop offset="100%" stop-color="#07151b"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#ff4f24"/>
+    </marker>
+    <marker id="arrowMint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#64e3ac"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="270" rx="22" fill="url(#fgBg)" stroke="#efece4" stroke-opacity="0.12" stroke-width="1.5"/>
+
+  <text x="36" y="42" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#ff6a3f" letter-spacing="1.8">END-TO-END RECOVERY FLOW</text>
+  <text x="1164" y="42" text-anchor="end" font-family="Helvetica Neue, Arial, sans-serif" font-size="12" font-weight="500" fill="#8ea3a6">Zero PII exposed at any step</text>
+
+  <!-- Step 1 -->
+  <g transform="translate(36, 72)">
+    <rect width="194" height="156" rx="18" fill="url(#cardGrad)" stroke="#efece4" stroke-opacity="0.14" stroke-width="1.5"/>
+    <circle cx="28" cy="30" r="14" fill="#ff4f24" fill-opacity="0.18" stroke="#ff4f24" stroke-width="1.5"/>
+    <text x="28" y="35" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="800" fill="#ff744d">1</text>
+    <text x="20" y="72" font-family="Helvetica Neue, Arial, sans-serif" font-size="17" font-weight="800" fill="#efece4">Report Found</text>
+    <text x="20" y="96" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#9fb3b5">Finder adds a front</text>
+    <text x="20" y="114" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#9fb3b5">photo + zone, keeping</text>
+    <text x="20" y="132" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#ff8f70">one clue private.</text>
+  </g>
+
+  <line x1="234" y1="150" x2="262" y2="150" stroke="#ff4f24" stroke-width="2.2" marker-end="url(#arrow)"/>
+
+  <!-- Step 2 -->
+  <g transform="translate(268, 72)">
+    <rect width="194" height="156" rx="18" fill="url(#cardGrad)" stroke="#efece4" stroke-opacity="0.14" stroke-width="1.5"/>
+    <circle cx="28" cy="30" r="14" fill="#7fe3df" fill-opacity="0.15" stroke="#7fe3df" stroke-width="1.5"/>
+    <text x="28" y="35" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="800" fill="#7fe3df">2</text>
+    <text x="20" y="72" font-family="Helvetica Neue, Arial, sans-serif" font-size="17" font-weight="800" fill="#efece4">Smart Match</text>
+    <text x="20" y="96" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#9fb3b5">MobileCLIP-S0 embeds</text>
+    <text x="20" y="114" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#9fb3b5">photo &amp; text in browser</text>
+    <text x="20" y="132" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#7fe3df">+ zone &amp; time score.</text>
+  </g>
+
+  <line x1="466" y1="150" x2="494" y2="150" stroke="#ff4f24" stroke-width="2.2" marker-end="url(#arrow)"/>
+
+  <!-- Step 3 -->
+  <g transform="translate(500, 72)">
+    <rect width="194" height="156" rx="18" fill="url(#cardGrad)" stroke="#efece4" stroke-opacity="0.14" stroke-width="1.5"/>
+    <circle cx="28" cy="30" r="14" fill="#ffbf60" fill-opacity="0.15" stroke="#ffbf60" stroke-width="1.5"/>
+    <text x="28" y="35" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="800" fill="#ffbf60">3</text>
+    <text x="20" y="72" font-family="Helvetica Neue, Arial, sans-serif" font-size="17" font-weight="800" fill="#efece4">Private Claim</text>
+    <text x="20" y="96" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#9fb3b5">Owner finds via search</text>
+    <text x="20" y="114" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#9fb3b5">or 3D route &amp; answers</text>
+    <text x="20" y="132" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#ffcf80">the hidden clue (3 tries).</text>
+  </g>
+
+  <line x1="698" y1="150" x2="726" y2="150" stroke="#ff4f24" stroke-width="2.2" marker-end="url(#arrow)"/>
+
+  <!-- Step 4 -->
+  <g transform="translate(732, 72)">
+    <rect width="194" height="156" rx="18" fill="url(#cardGrad)" stroke="#ff4f24" stroke-opacity="0.45" stroke-width="1.5"/>
+    <circle cx="28" cy="30" r="14" fill="url(#accentGrad)"/>
+    <text x="28" y="35" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="800" fill="#061014">4</text>
+    <text x="20" y="72" font-family="Helvetica Neue, Arial, sans-serif" font-size="17" font-weight="800" fill="#efece4">One-Use Code</text>
+    <text x="20" y="96" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#9fb3b5">Finder approves claim;</text>
+    <text x="20" y="114" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#9fb3b5">pickup desk &amp; pass unlock</text>
+    <text x="20" y="132" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#ff8f70">for that owner only.</text>
+  </g>
+
+  <line x1="930" y1="150" x2="958" y2="150" stroke="#64e3ac" stroke-width="2.2" marker-end="url(#arrowMint)"/>
+
+  <!-- Step 5 -->
+  <g transform="translate(964, 72)">
+    <rect width="200" height="156" rx="18" fill="url(#cardGrad)" stroke="#64e3ac" stroke-opacity="0.48" stroke-width="1.5"/>
+    <circle cx="28" cy="30" r="14" fill="#64e3ac"/>
+    <text x="28" y="35" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="800" fill="#061014">✓</text>
+    <text x="20" y="72" font-family="Helvetica Neue, Arial, sans-serif" font-size="17" font-weight="800" fill="#efece4">Returned &amp; Stamped</text>
+    <text x="20" y="96" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#9fb3b5">Owner confirms receipt,</text>
+    <text x="20" y="114" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#9fb3b5">closing case atomically</text>
+    <text x="20" y="132" font-family="Helvetica Neue, Arial, sans-serif" font-size="12.5" fill="#64e3ac">+ sends thank-you stamp.</text>
+  </g>
+
+  <!-- Subtle bottom bar -->
+  <rect x="36" y="246" width="1128" height="2" rx="1" fill="#efece4" fill-opacity="0.08"/>
+  <rect x="36" y="246" width="240" height="2" rx="1" fill="url(#accentGrad)"/>
+</svg>

@@ -1,0 +1,132 @@
+// Comprehensive E2E test for /api/admin, /api/config, RBAC, CRUD, Map Studio, QR Studio, Backup & Reset.
+// Runs against a local dev server started with VITE_CAMPUSFIX_TEST=1.
+import assert from "node:assert/strict";
+
+export async function checkAdmin(port) {
+  const BASE = `http://127.0.0.1:${port}`;
+  async function req(path, opts = {}, cookie = "") {
+    const headers = { ...(opts.headers || {}) };
+    if (opts.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+    if (cookie) headers.cookie = cookie;
+    const res = await fetch(`${BASE}${path}`, { ...opts, headers });
+    const text = await res.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch { /* non-json */ }
+    return { status: res.status, headers: res.headers, text, json };
+  }
+  async function signInDemo(email) {
+    const res = await req("/api/auth", { method: "POST", body: JSON.stringify({ demo: email }) });
+    assert.equal(res.status, 200, `Demo sign-in failed for ${email}: ${res.text}`);
+    return (res.headers.get("set-cookie") || "").split(";")[0];
+  }
+  // 1. Unauthenticated guards
+  assert.equal((await req("/api/admin")).status, 401, "Signed-out GET /api/admin must be 401");
+  assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "reset-settings" }) })).status, 401);
+  assert.equal((await req("/api/config")).status, 200, "GET /api/config must be 200");
+  assert.equal((await req("/admin")).status, 200, "GET /admin must be 200");
+
+  // 2. Non-admin @iiitm.ac.in account strictly blocked
+  const studentCookie = await signInDemo("bcs_2025999@iiitm.ac.in");
+  assert.equal((await req("/api/admin", {}, studentCookie)).status, 403, "Student GET /api/admin must be 403");
+  assert.equal(
+    (await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "clear-data", scope: "products", confirm: true }) }, studentCookie)).status,
+    403,
+    "Student POST /api/admin must be 403"
+  );
+
+  // 3. Admin account #1 (bcs_2026052@iiitm.ac.in)
+  const adminCookie = await signInDemo("bcs_2026052@iiitm.ac.in");
+  const overview = await req("/api/admin", {}, adminCookie);
+  assert.equal(overview.status, 200, `Admin GET failed: ${overview.text}`);
+  assert.equal(overview.json.me, "bcs_2026052@iiitm.ac.in");
+  assert.ok(overview.json.counts && typeof overview.json.counts.reports === "number");
+  assert.ok(Array.isArray(overview.json.audit));
+
+  // 4. Admin account #2 (bcs_2026049@iiitm.ac.in) also allowed
+  const admin2Cookie = await signInDemo("bcs_2026049@iiitm.ac.in");
+  assert.equal((await req("/api/admin", {}, admin2Cookie)).status, 200, "Second admin must also be 200");
+
+  // 5. Save settings + 3D map transforms + custom 3D object -> reflected live in /api/config
+  const saved = await req("/api/admin", {
+    method: "POST",
+    body: JSON.stringify({
+      action: "save-settings",
+      patch: {
+        heroLines: ["Find it", "fast.", "Keep it", "private."],
+        bannerEnabled: true,
+        bannerText: "E2E Banner",
+        mapPlaceTransforms: { library: { dx: 12, dy: 2, dz: -8, scale: 1.25, rotY: 15 } },
+        mapCustomObjects: [
+          { id: "obj-e2e-kiosk", kind: "kiosk", label: "E2E Kiosk", note: "test", zone: "library", group: "study", x: 120, y: 0, z: 40, w: 14, h: 12, d: 14, rotY: 0, scale: 1, color: "#ff4f24" },
+        ],
+      },
+    }),
+  }, adminCookie);
+  assert.equal(saved.status, 200);
+  const cfg1 = await req("/api/config");
+  assert.equal(cfg1.json.settings.bannerText, "E2E Banner");
+  assert.equal(cfg1.json.settings.heroLines[0], "Find it");
+  assert.equal(cfg1.json.settings.mapPlaceTransforms.library.scale, 1.25);
+  assert.equal(cfg1.json.settings.mapCustomObjects.length, 1);
+
+  // 6. Apply preset
+  const preset = await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "apply-preset", presetId: "exam-rush" }) }, adminCookie);
+  assert.equal(preset.status, 200);
+  assert.equal((await req("/api/config")).json.settings.rateLimitReportsPerHour, 30);
+
+  // 7. Category & Zone lifecycle
+  assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "upsert-category", id: "e2e-wallet", label: "E2E Wallet", keywords: "wallet,purse" }) }, adminCookie)).status, 200);
+  assert.ok((await req("/api/config")).json.categories.some((c) => c.id === "e2e-wallet"));
+  assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "toggle-category", id: "e2e-wallet", enabled: false }) }, adminCookie)).status, 200);
+  assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "delete-category", id: "e2e-wallet" }) }, adminCookie)).status, 200);
+
+  assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "upsert-zone", id: "e2e-lot", label: "E2E Lot", words: "lot,bike", isMain: true }) }, adminCookie)).status, 200);
+  assert.ok((await req("/api/config")).json.zones.some((z) => z.id === "e2e-lot"));
+  assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "delete-zone", id: "e2e-lot" }) }, adminCookie)).status, 200);
+
+  // 8. Seed test data -> edit -> bulk status -> clear requires confirm:true
+  const seed = await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "seed-test-data" }) }, adminCookie);
+  assert.equal(seed.status, 200);
+  assert.equal(seed.json.added, 4);
+  const afterSeed = await req("/api/admin", {}, adminCookie);
+  const seededIds = afterSeed.json.reports.filter((r) => r.owner === "admin-seed").map((r) => r.id);
+  assert.ok(seededIds.length >= 4);
+  assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "bulk-reports", reportIds: seededIds.slice(0, 2), op: "At desk" }) }, adminCookie)).status, 200);
+  assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "update-report", id: seededIds[0], title: "[TEST] Edited Title", details: "Edited detail" }) }, adminCookie)).status, 200);
+  assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "clear-data", scope: "seeded", confirm: false }) }, adminCookie)).status, 400, "clear-data without confirm must 400");
+  assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "clear-data", scope: "seeded", confirm: true }) }, adminCookie)).status, 200);
+
+  // 9. QR Studio lifecycle
+  const qr = await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "create-tag", label: "E2E Tag" }) }, adminCookie);
+  assert.equal(qr.status, 200);
+  assert.ok(qr.json.tagCode && qr.json.token);
+  const tags = (await req("/api/admin", {}, adminCookie)).json.tags;
+  const createdTag = tags.find((t) => t.token === qr.json.token);
+  assert.ok(createdTag);
+  assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "toggle-tag", id: createdTag.id, active: false }) }, adminCookie)).status, 200);
+  assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "delete-tag", id: createdTag.id }) }, adminCookie)).status, 200);
+
+  // 10. Alert recipient validation
+  assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "send-test-alert", target: "evil@gmail.com", title: "Bad" }) }, adminCookie)).status, 400);
+
+  // 11. Export JSON + CSV + Restore config
+  const exp = await req("/api/admin?view=export", {}, adminCookie);
+  assert.equal(exp.status, 200);
+  assert.ok(Array.isArray(exp.json.appSettings));
+  const csv = await req("/api/admin?view=csv", {}, adminCookie);
+  assert.equal(csv.status, 200);
+  assert.ok(csv.text.startsWith("caseCode,kind,status,title,category,place,date,timeApprox,email,deskLocation,createdAt"));
+  assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "restore-config", backup: exp.json }) }, adminCookie)).status, 200);
+
+  // 12. Reset settings back to clean defaults
+  assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "reset-settings" }) }, adminCookie)).status, 200);
+  assert.equal((await req("/api/config")).json.settings.bannerEnabled, false);
+
+  // 13. Clean up test sessions
+  await req("/api/auth", { method: "POST", body: JSON.stringify({ action: "signout" }) }, studentCookie);
+  await req("/api/auth", { method: "POST", body: JSON.stringify({ action: "signout" }) }, admin2Cookie);
+  // 14. Confirm full audit trail recorded actions
+  const finalOverview = await req("/api/admin", {}, adminCookie);
+  assert.ok(finalOverview.json.audit.length >= 10, `Expected >=10 audit log rows, got ${finalOverview.json.audit.length}`);
+  console.log("PASS admin E2E: RBAC (401/403/200 both admins), live settings, 3D map transforms/objects, presets, categories, zones, seeding, bulk ops, QR studio, alert guard, JSON/CSV export, restore, reset, audit log");
+}
