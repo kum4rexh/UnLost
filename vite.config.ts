@@ -26,6 +26,8 @@ export default defineConfig(async ({ command }) => {
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 
   return {
+    // Keep vinext’s client prefetch queue out of the dependency prebundle.
+    optimizeDeps: { exclude: ["next/link"] },
     plugins: [
       vinext(),
       // Rolldown can fold this dynamic import into the client entry and lose the
