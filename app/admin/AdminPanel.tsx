@@ -135,21 +135,22 @@ export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigCh
 
   const anyDirty = settingsDirty || mapDirty;
 
-  const load = useCallback(async () => {
+  const fetchPanel = useCallback(() =>
+    api<AdminPayload>("/api/admin")
+      .then((payload) => {
+        setData(payload);
+        syncDraft(payload.config);
+      })
+      .catch((error) => setError(messageOf(error)))
+      .finally(() => setLoading(false)), []);
+
+  useEffect(() => { void fetchPanel(); }, [fetchPanel]);
+
+  const load = () => {
     setLoading(true);
     setError("");
-    try {
-      const payload = await api<AdminPayload>("/api/admin");
-      setData(payload);
-      syncDraft(payload.config);
-    } catch (e) {
-      setError(messageOf(e));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { void load(); }, [load]);
+    return fetchPanel();
+  };
 
   useEffect(() => {
     if (!editing && !confirm) return;

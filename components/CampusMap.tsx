@@ -26,6 +26,7 @@ export function CampusMap({ onMap, trip, focus, route, counts, onPick, defaultNi
   const scene = useRef<Scene | null>(null);
   const pick = useRef(onPick);
   const optsRef = useRef(mapOpts);
+  const initialView = useRef({ defaultNight, defaultFlat });
   const [state, setState] = useState<"wait" | "on" | "off">("wait");
   const [night, setNight] = useState(Boolean(defaultNight));
   const [flat, setFlat] = useState(Boolean(defaultFlat));
@@ -85,8 +86,8 @@ export function CampusMap({ onMap, trip, focus, route, counts, onPick, defaultNi
             const instance = await module.createCampus(el, map, model, (id) => pick.current(id), optsRef.current);
             if (signal.aborted) return instance.dispose();
             scene.current = instance;
-            if (defaultNight) instance.setNight(true);
-            if (defaultFlat) instance.setTop(true);
+            if (initialView.current.defaultNight) instance.setNight(true);
+            if (initialView.current.defaultFlat) instance.setTop(true);
             instance.show(visible);
             setState("on");
           };
@@ -112,14 +113,12 @@ export function CampusMap({ onMap, trip, focus, route, counts, onPick, defaultNi
   useEffect(() => {
     if (mapOpts) scene.current?.setVisuals(mapOpts);
   }, [mapOpts, state]);
+  const hasOptions = Boolean(mapOpts);
+  const { hiddenIds, placeTransforms, customObjects } = mapOpts ?? {};
   useEffect(() => {
-    if (!mapOpts) return;
-    scene.current?.setSceneEdits({
-      hiddenIds: mapOpts.hiddenIds,
-      placeTransforms: mapOpts.placeTransforms,
-      customObjects: mapOpts.customObjects,
-    });
-  }, [mapOpts?.hiddenIds, mapOpts?.placeTransforms, mapOpts?.customObjects, state]);
+    if (!hasOptions) return;
+    scene.current?.setSceneEdits({ hiddenIds, placeTransforms, customObjects });
+  }, [hasOptions, hiddenIds, placeTransforms, customObjects, state]);
   useEffect(() => {
     if (!big) return;
     document.body.classList.add("locked");

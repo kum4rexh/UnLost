@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { caseCounter, claims, events, notifications, reports, stamps, users } from "../../../db/schema";
-import { CATEGORIES, ZONES, zoneLabel, type CaseDetail, type ClaimView } from "../../../lib/campus";
+import { CATEGORIES, ZONES, type CaseDetail, type ClaimView } from "../../../lib/campus";
 import { decodeVec, tokenize } from "../../../lib/clip-match";
 import { studentOf } from "../../../lib/student";
 import { getAppConfig } from "../../../lib/config";

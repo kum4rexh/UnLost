@@ -50,7 +50,10 @@ export function AdminMapStudio({ settings, zones, onSave, busy, onDirtyChange }:
   const [transforms, setTransforms] = useState<Record<string, PlaceTransform>>(settings.mapPlaceTransforms ?? {});
   const [objects, setObjects] = useState<CustomMapObject[]>(settings.mapCustomObjects ?? []);
 
-  useEffect(() => {
+  // Reset the draft on a new settings snapshot without remounting the map.
+  const [draftSource, setDraftSource] = useState(settings);
+  if (draftSource !== settings) {
+    setDraftSource(settings);
     setDefaultNight(settings.mapDefaultNight);
     setDefaultFlat(settings.mapDefaultFlat);
     setShowLabels(settings.mapShowLabels);
@@ -62,7 +65,7 @@ export function AdminMapStudio({ settings, zones, onSave, busy, onDirtyChange }:
     setTransforms(settings.mapPlaceTransforms ?? {});
     setObjects(settings.mapCustomObjects ?? []);
     setDirty(false);
-  }, [settings]);
+  }
 
   const draftSettings = useMemo<AppSettings>(
     () => ({
@@ -137,11 +140,11 @@ export function AdminMapStudio({ settings, zones, onSave, busy, onDirtyChange }:
     setDirty(true);
   };
 
-  const addObject = (kind: CustomObjectKind) => {
+  const addObject = (kind: CustomObjectKind, timestamp: number) => {
     const meta = OBJECT_KINDS.find((k) => k.id === kind) ?? OBJECT_KINDS[0];
     const center = mapData?.places.library?.at ?? [180, 60];
     const jitter = (objects.length % 5) * 14 - 28;
-    const id = `obj-${kind}-${slugId(Date.now().toString(36))}`;
+    const id = `obj-${kind}-${slugId(timestamp.toString(36))}`;
     const next: CustomMapObject = {
       id,
       kind,
@@ -423,7 +426,7 @@ export function AdminMapStudio({ settings, zones, onSave, busy, onDirtyChange }:
           </div>
           <div className="adm-row">
             {OBJECT_KINDS.map((k) => (
-              <button key={k.id} className="adm-btn" onClick={() => addObject(k.id)}>
+              <button key={k.id} className="adm-btn" onClick={() => addObject(k.id, Date.now())}>
                 + {k.label}
               </button>
             ))}
