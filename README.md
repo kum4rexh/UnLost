@@ -102,7 +102,7 @@
 <a id="tour"></a>
 <img src="docs/assets/headings/tour.svg" alt="Tour" height="40" />
 
-### Desktop &amp; Mobile Experience
+<img src="docs/assets/headings/tour-desktop-mobile.svg" alt="Desktop &amp; Mobile Experience" height="30" />
 
 <table>
   <tr>
@@ -119,7 +119,8 @@
 
 <br />
 
-### Retrace Your Day — Interactive 3D Campus Map
+<a id="retrace-your-day--interactive-3d-campus-map"></a>
+<img src="docs/assets/headings/tour-retrace.svg" alt="Retrace Your Day — Interactive 3D Campus Map" height="30" />
 
 <p align="center">
   <img src="docs/screenshots/retrace-3d-map.png" alt="UnLost 3D Campus Map — Retrace Your Day" width="100%" />
@@ -128,7 +129,7 @@
 
 <br />
 
-### Private Verification &amp; Proactive QR Protection
+<img src="docs/assets/headings/tour-verification.svg" alt="Private Verification &amp; Proactive QR Protection" height="30" />
 
 <table>
   <tr>
@@ -145,7 +146,7 @@
 
 <br />
 
-### Thank-You Stamp Cards
+<img src="docs/assets/headings/tour-stamps.svg" alt="Thank-You Stamp Cards" height="30" />
 
 <table>
   <tr>
@@ -162,7 +163,7 @@
 
 <br />
 
-### Reporting, Starter QR Pack &amp; Privacy Policy
+<img src="docs/assets/headings/tour-reporting.svg" alt="Reporting, Starter QR Pack &amp; Privacy Policy" height="30" />
 
 <table>
   <tr>
@@ -184,7 +185,7 @@
 
 <br />
 
-### Feature Overview &amp; Editorial Finish
+<img src="docs/assets/headings/tour-features.svg" alt="Feature Overview &amp; Editorial Finish" height="30" />
 
 <p align="center">
   <img src="docs/screenshots/features-footer.png" alt="UnLost Features & Footer" width="100%" />

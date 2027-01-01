@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="526" height="46" viewBox="0 0 526 46" role="img" aria-label="ADMIN COMMAND CONTROL">
+<svg xmlns="http://www.w3.org/2000/svg" width="438" height="46" viewBox="0 0 438 46" role="img" aria-label="ADMIN COMMAND CONTROL">
   <defs>
     <linearGradient id="g_admin" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#fb7185"/>
       <stop offset="100%" stop-color="#f59e0b"/>
     </linearGradient>
   </defs>
-  <rect x="0" y="10" width="5" height="24" rx="2.5" fill="url(#g_admin)"/>
+  <rect x="0" y="9" width="5" height="25" rx="2.5" fill="url(#g_admin)"/>
   <text x="16" y="31" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-size="26" font-weight="800" letter-spacing="1.8" fill="url(#g_admin)">ADMIN COMMAND CONTROL</text>
-  <rect x="16" y="40" width="180" height="2" rx="1" fill="url(#g_admin)" opacity="0.45"/>
+  <rect x="16" y="40" width="398" height="2.5" rx="1.25" fill="url(#g_admin)" opacity="0.6"/>
 </svg>
