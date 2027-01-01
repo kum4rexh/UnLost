@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnnouncementBanner } from "../../components/AnnouncementBanner";
 import { usePointerFrame } from "../../components/motion";
 import { QrCode } from "../../components/QrCode";
 import { ago, api, messageOf } from "../../lib/client";
@@ -961,6 +962,14 @@ export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigCh
                       <input type="checkbox" checked={draft.bannerEnabled} onChange={(e) => setDraft({ ...draft, bannerEnabled: e.target.checked })} />
                     </label>
                     <label className="adm-field">Banner Text<input value={draft.bannerText} onChange={(e) => setDraft({ ...draft, bannerText: e.target.value })} placeholder="Exam week: check Academic Block desk daily." /></label>
+                    <AnnouncementBanner
+                      preview
+                      text={draft.bannerText || "Preview: your live announcement appears right here."}
+                      tone={draft.bannerTone}
+                      placement={draft.bannerPlacement}
+                      linkLabel={draft.bannerLinkLabel}
+                      linkUrl={draft.bannerLinkUrl || "#"}
+                    />
                     <div className="adm-two">
                       <label className="adm-field">Banner Placement
                         <select value={draft.bannerPlacement} onChange={(e) => setDraft({ ...draft, bannerPlacement: e.target.value as AppSettings["bannerPlacement"] })}>

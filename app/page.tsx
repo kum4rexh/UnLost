@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "../components/app-context";
+import { AnnouncementBanner } from "../components/AnnouncementBanner";
 import { CaseSheet } from "../components/CaseSheet";
 import { CaseStory } from "../components/CaseStory";
 import { usePointerFrame } from "../components/motion";
@@ -26,40 +27,14 @@ export default function UnLostPage() {
   const s = config.settings;
   const liveZones = config.zones.filter((z) => z.enabled);
   const ledItems = s.ledItems;
-  const bannerToneStyles: Record<string, { background: string; border: string; color: string }> = {
-    accent: { background: "var(--hot-soft)", border: "1px solid var(--hot-border)", color: "var(--bone)" },
-    amber: { background: "rgba(255, 191, 96, 0.14)", border: "1px solid rgba(255, 191, 96, 0.44)", color: "#ffe7c2" },
-    mint: { background: "rgba(100, 227, 172, 0.14)", border: "1px solid rgba(100, 227, 172, 0.44)", color: "#d5fced" },
-    neutral: { background: "rgba(239, 236, 228, 0.08)", border: "1px solid rgba(239, 236, 228, 0.24)", color: "var(--bone)" },
-  };
-  const bannerStyle = bannerToneStyles[s.bannerTone] ?? bannerToneStyles.accent;
   const bannerNode = s.bannerEnabled && s.bannerText ? (
-    <p
-      role="status"
-      style={{
-        margin: s.bannerPlacement === "top" ? 0 : "0 0 14px",
-        padding: s.bannerPlacement === "top" ? "10px 18px" : "8px 12px",
-        borderRadius: s.bannerPlacement === "top" ? 0 : 12,
-        textAlign: s.bannerPlacement === "top" ? "center" : "left",
-        fontSize: 13.5,
-        lineHeight: 1.4,
-        ...bannerStyle,
-      }}
-    >
-      {s.bannerText}
-      {s.bannerLinkLabel && s.bannerLinkUrl && (
-        <>
-          {" "}
-          <a
-            href={s.bannerLinkUrl}
-            style={{ color: "inherit", fontWeight: 700, textDecoration: "underline", textUnderlineOffset: 3 }}
-            {...(s.bannerLinkUrl.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}
-          >
-            {s.bannerLinkLabel}
-          </a>
-        </>
-      )}
-    </p>
+    <AnnouncementBanner
+      text={s.bannerText}
+      tone={s.bannerTone}
+      placement={s.bannerPlacement}
+      linkLabel={s.bannerLinkLabel}
+      linkUrl={s.bannerLinkUrl}
+    />
   ) : null;
   const [booted, setBooted] = useState(false);
   const [items, setItems] = useState<CampusItem[]>([]);
