@@ -32,6 +32,7 @@ import {
 import { ADMIN_PRESETS, getPresetResetPatch, slugId, type AppSettings } from "../../../lib/config-shared";
 import { ensureDb } from "../../../lib/ensure-db";
 import { firebaseReady } from "../../../lib/firebase-config";
+import { runLifecycle } from "../../../lib/lifecycle";
 import { canPush } from "../../../lib/push";
 import { checkRateLimit } from "../../../lib/rate-limit";
 import { getSandboxCounts, resetSandboxData, seedSandboxSamples } from "../../../lib/sandbox-ops";
@@ -243,8 +244,12 @@ export async function GET(r: Request) {
   const pushEmails = new Set(pushRows.map((p) => p.email));
   const reportsByEmail = new Map<string, number>();
   const claimsByEmail = new Map<string, number>();
+  const rejectedByEmail = new Map<string, number>();
   for (const x of reportRows) reportsByEmail.set(x.email, (reportsByEmail.get(x.email) ?? 0) + 1);
-  for (const c of claimRows) claimsByEmail.set(c.claimantEmail, (claimsByEmail.get(c.claimantEmail) ?? 0) + 1);
+  for (const c of claimRows) {
+    claimsByEmail.set(c.claimantEmail, (claimsByEmail.get(c.claimantEmail) ?? 0) + 1);
+    if (c.status === "Rejected") rejectedByEmail.set(c.claimantEmail, (rejectedByEmail.get(c.claimantEmail) ?? 0) + 1);
+  }
 
   const testCounts = await getSandboxCounts();
   return json({
@@ -268,14 +273,19 @@ export async function GET(r: Request) {
     qrAlerts: alertRows,
     events: eventRows,
     audit: auditRows,
-    users: userRows.map((u) => ({
-      email: u.email,
-      name: u.name,
-      isAdmin: isAdmin(u.email),
-      reports: reportsByEmail.get(u.email) ?? 0,
-      claims: claimsByEmail.get(u.email) ?? 0,
-      push: pushEmails.has(u.email),
-    })),
+    users: userRows.map((u) => {
+      const rejectedClaims = rejectedByEmail.get(u.email) ?? 0;
+      return {
+        email: u.email,
+        name: u.name,
+        isAdmin: isAdmin(u.email),
+        reports: reportsByEmail.get(u.email) ?? 0,
+        claims: claimsByEmail.get(u.email) ?? 0,
+        rejectedClaims,
+        flagged: rejectedClaims >= 2,
+        push: pushEmails.has(u.email),
+      };
+    }).sort((a, b) => Number(b.flagged) - Number(a.flagged) || b.rejectedClaims - a.rejectedClaims),
   });
 }
 
@@ -563,6 +573,12 @@ export async function POST(r: Request) {
     } catch (e) {
       return fail(e instanceof Error ? e.message : "Test storage unavailable.", 503);
     }
+  }
+
+  if (action === "run-lifecycle") {
+    const result = await runLifecycle();
+    await logAudit(me, "run-lifecycle", `Lifecycle check: ${result.reminded} reminded, ${result.archived} archived`);
+    return json({ ok: true, ...result, counts: await loadCounts() });
   }
 
   if (action === "reset-test-data") {

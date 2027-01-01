@@ -16,6 +16,9 @@
       "database_id": "ff56c7de-a1fa-4f9a-b16d-057a999314d3"
     }
   ],
+  "triggers": {
+    "crons": ["0 9 * * *"]
+  },
   "vars": {
     "VAPID_SUBJECT": "mailto:bcs_2026052@iiitm.ac.in"
   }

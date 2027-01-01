@@ -386,6 +386,7 @@ export default function UnLostPage() {
         <ReportForm
           start={report}
           onClose={() => setReport(null)}
+          onOpenCase={(id) => { setReport(null); setOpenCase(id); }}
           onDone={(r, kind) => {
             setReport(null);
             clearDraft();

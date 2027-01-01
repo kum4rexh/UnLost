@@ -1,4 +1,5 @@
 import handler from "vinext/server/fetch-handler";
+import { runLifecycle } from "../lib/lifecycle";
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const MAX_API_BODY_BYTES = 1_200_000;
@@ -100,6 +101,14 @@ const worker = {
 
     const res = await handler.fetch(request, env, ctx);
     return applySecurityHeaders(res, url);
+  },
+
+  async scheduled(_controller: ScheduledController, _env: Cloudflare.Env, ctx: ExecutionContext) {
+    ctx.waitUntil(
+      runLifecycle()
+        .then((r) => console.log("[lifecycle] completed:", JSON.stringify(r)))
+        .catch((err) => console.warn("[lifecycle] failed:", err))
+    );
   },
 };
 

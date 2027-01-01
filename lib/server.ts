@@ -114,7 +114,7 @@ function queueAlerts(jobs: { email: string; title: string; body: string; reportI
 
 export async function notify(n: {
   email: string;
-  kind: "match" | "claim" | "pickup" | "tag" | "stamp";
+  kind: "match" | "claim" | "pickup" | "tag" | "stamp" | "reminder" | "archive";
   title: string;
   body: string;
   reportId?: string;

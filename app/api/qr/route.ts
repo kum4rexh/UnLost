@@ -77,6 +77,32 @@ export async function POST(r: Request) {
   if (!(await checkRateLimit(`qr-register:${me}`, cfg.settings.rateLimitQrPerHour, 3_600_000))) {
     return fail("You’ve created quite a few tags this hour. Try again shortly.", 429);
   }
+  if (body.action === "batch-register") {
+    const rawLabels = Array.isArray((body as { labels?: unknown }).labels) ? ((body as { labels?: unknown[] }).labels ?? []) : [];
+    const requested = [...new Set(rawLabels.map((x) => String(x ?? "").trim().slice(0, 50)).filter(Boolean))].slice(0, 10);
+    if (!requested.length) return fail("Add at least one label.");
+    const existing = await getDb()
+      .select({ label: qrTags.label })
+      .from(qrTags)
+      .where(and(eq(qrTags.ownerEmail, me), eq(qrTags.active, 1)));
+    const have = new Set(existing.map((e) => e.label.toLowerCase()));
+    const fresh = requested.filter((lbl) => !have.has(lbl.toLowerCase()));
+    if (!fresh.length) return json({ ok: true, created: 0, skipped: requested.length });
+    const now = Date.now();
+    const inserts = fresh.map((lbl) =>
+      getDb().insert(qrTags).values({
+        id: crypto.randomUUID(),
+        tagCode: `KX-${randomFrom("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", 4)}`,
+        token: randomFrom("0123456789abcdefghijklmnopqrstuvwxyz", 20),
+        label: lbl,
+        ownerEmail: me,
+        active: 1,
+        created: now,
+      })
+    );
+    await getDb().batch([inserts[0], ...inserts.slice(1)]);
+    return json({ ok: true, created: fresh.length, skipped: requested.length - fresh.length });
+  }
   const label = String(body.label ?? "").trim().slice(0, 50);
   if (!label) return fail("Name the item this tag is for.");
   await getDb().insert(qrTags).values({

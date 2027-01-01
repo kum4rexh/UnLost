@@ -26,6 +26,7 @@ export async function POST(r: Request) {
     imageVec: textVec || photoVec ? reports.imageVec : sql<string>`''`,
   }).from(reports).where(and(
     visibleReport(),
+    ne(reports.status, "Archived"),
     searching ? ne(reports.status, "Returned") : undefined,
     body.kind && body.kind !== "all" ? eq(reports.kind, body.kind) : undefined,
     body.zone && body.zone !== "all"

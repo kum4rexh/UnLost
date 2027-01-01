@@ -169,7 +169,18 @@ export async function checkAdmin(port) {
   assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "clear-data", scope: "seeded", confirm: false }) }, adminCookie)).status, 400, "clear-data without confirm must 400");
   assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "clear-data", scope: "seeded", confirm: true }) }, adminCookie)).status, 200);
 
-  // 9. QR Studio lifecycle
+  // 9. QR Studio lifecycle + batch starter pack + lifecycle check
+  const batchQr = await req("/api/qr", { method: "POST", body: JSON.stringify({ action: "batch-register", labels: ["Keys", "Charger", "Keys"] }) }, studentCookie);
+  assert.equal(batchQr.status, 200);
+  assert.equal(batchQr.json.created, 2);
+  const batchQrDup = await req("/api/qr", { method: "POST", body: JSON.stringify({ action: "batch-register", labels: ["Keys", "Charger"] }) }, studentCookie);
+  assert.equal(batchQrDup.status, 200);
+  assert.equal(batchQrDup.json.created, 0);
+  assert.equal(batchQrDup.json.skipped, 2);
+  const lifecycle = await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "run-lifecycle" }) }, adminCookie);
+  assert.equal(lifecycle.status, 200);
+  assert.equal(typeof lifecycle.json.reminded, "number");
+  assert.equal(typeof lifecycle.json.archived, "number");
   const qr = await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "create-tag", label: "E2E Tag" }) }, adminCookie);
   assert.equal(qr.status, 200);
   assert.ok(qr.json.tagCode && qr.json.token);

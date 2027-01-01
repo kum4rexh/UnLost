@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useCallback, useState } from "react";
 import { MAX_CLAIM_ATTEMPTS, type CaseDetail, type ClaimView } from "../lib/campus";
 import { ago, api, apiPath, messageOf, useLoad } from "../lib/client";
+import { downloadCasePoster } from "../lib/poster";
 import { useApp } from "./app-context";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icons";
@@ -24,8 +25,9 @@ export function CaseSheet({ id, onClose, onChanged }: {
   onClose: () => void;
   onChanged: () => void;
 }) {
-  const { email, notes, withUser, toast } = useApp();
+  const { email, notes, config, withUser, toast } = useApp();
   const [data, setData] = useState<CaseDetail | null>(null);
+  const [posterBusy, setPosterBusy] = useState(false);
   const [error, setError] = useState("");
   const newest = notes[0]?.id;
 
@@ -109,6 +111,26 @@ export function CaseSheet({ id, onClose, onChanged }: {
           )}
 
           <div className="case-actions">
+            {!closed && (
+              <button
+                type="button"
+                className="pill ghost small"
+                disabled={posterBusy}
+                onClick={async () => {
+                  setPosterBusy(true);
+                  try {
+                    await downloadCasePoster(item, config.settings.siteName, config.settings.campusLabel, link);
+                    toast("Poster downloaded");
+                  } catch (err) {
+                    toast(messageOf(err));
+                  } finally {
+                    setPosterBusy(false);
+                  }
+                }}
+              >
+                {posterBusy ? "Making poster…" : "Download poster"}
+              </button>
+            )}
             {!closed && <a className="pill ghost small" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a>}
             {!closed && (
               <button className="pill ghost small" onClick={() => navigator.clipboard.writeText(link).then(() => toast("Link copied"), () => toast(link))}>Copy link</button>

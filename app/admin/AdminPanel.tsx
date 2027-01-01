@@ -56,7 +56,7 @@ interface AdminPayload {
   qrAlerts: { id: string; tagCode: string; location: string; created: number }[];
   events: { id: string; reportId: string; note: string; created: number }[];
   audit: { id: string; adminEmail: string; action: string; summary: string; created: number }[];
-  users: { email: string; name: string; isAdmin: boolean; reports: number; claims: number; push: boolean }[];
+  users: { email: string; name: string; isAdmin: boolean; reports: number; claims: number; rejectedClaims?: number; flagged?: boolean; push: boolean }[];
 }
 
 interface ConfirmSpec {
@@ -508,6 +508,7 @@ export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigCh
                     Reset test data ({data.testCounts?.reports ?? 0})
                   </button>
                   <button className="adm-btn" disabled={busy} onClick={() => void act({ action: "send-test-alert", target: "me", title: "Test alert from /admin", body: "In-app + Web Push delivery check." }, "Test alert sent to you")}>Ping my alerts</button>
+                  <button className="adm-btn" disabled={busy} onClick={() => void act({ action: "run-lifecycle" }, "Lifecycle check completed")}>Run reminders &amp; archive</button>
                   <button className="adm-btn" disabled={busy} onClick={() => void act({ action: "clear-data", scope: "rate-limits", confirm: true }, "Rate limits cleared")}>Clear live rate limits ({counts.rateLimits})</button>
                 </div>
               </section>
@@ -613,6 +614,7 @@ export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigCh
                             <option value="Open">Open</option>
                             <option value="At desk">At desk</option>
                             <option value="Returned">Returned</option>
+                            <option value="Archived">Archived</option>
                           </select>
                         </td>
                         <td>
@@ -1148,11 +1150,21 @@ export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigCh
             </section>
 
             <section className="adm-card">
-              <h2>Signed-in Users ({data.users.length})</h2>
+              <div className="adm-between">
+                <div className="adm-card-head">
+                  <h2>Signed-in Users ({data.users.length})</h2>
+                  <p className="sub">Accounts with 2+ rejected claims are automatically flagged for review.</p>
+                </div>
+                {data.users.some((u) => u.flagged) && (
+                  <span className="adm-pill off">
+                    {data.users.filter((u) => u.flagged).length} flagged
+                  </span>
+                )}
+              </div>
               <div className="adm-scroll">
                 <table className="adm-table">
                   <thead>
-                    <tr><th>Name</th><th>Email</th><th>Role</th><th>Reports</th><th>Claims</th><th>Web Push</th></tr>
+                    <tr><th>Name</th><th>Email</th><th>Role</th><th>Reports</th><th>Claims / Rejected</th><th>Status</th><th>Web Push</th></tr>
                   </thead>
                   <tbody>
                     {data.users.map((u) => (
@@ -1161,7 +1173,8 @@ export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigCh
                         <td><code>{u.email}</code></td>
                         <td><span className={`adm-pill ${u.isAdmin ? "on" : ""}`}>{u.isAdmin ? "Admin" : "Student"}</span></td>
                         <td>{u.reports}</td>
-                        <td>{u.claims}</td>
+                        <td>{u.claims}{(u.rejectedClaims ?? 0) > 0 && <span style={{ color: "#ffbf60", fontWeight: 700 }}> ({u.rejectedClaims} rej)</span>}</td>
+                        <td><span className={`adm-pill ${u.flagged ? "off" : "on"}`}>{u.flagged ? "Flagged" : "Clear"}</span></td>
                         <td><span className={`adm-pill ${u.push ? "on" : "off"}`}>{u.push ? "Subscribed" : "Off"}</span></td>
                       </tr>
                     ))}
@@ -1232,6 +1245,7 @@ export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigCh
                   <option value="Open">Open</option>
                   <option value="At desk">At desk</option>
                   <option value="Returned">Returned</option>
+                  <option value="Archived">Archived</option>
                 </select>
               </label>
             </div>

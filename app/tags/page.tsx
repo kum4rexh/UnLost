@@ -7,10 +7,22 @@ import { QrCode } from "../../components/QrCode";
 import type { TagView } from "../../lib/campus";
 import { ago, api, messageOf, useLoad } from "../../lib/client";
 
+const STARTER_PACK_LABELS = [
+  "Keys",
+  "Charger",
+  "Earbuds",
+  "Water bottle",
+  "Calculator",
+  "ID card",
+  "Wallet",
+  "Laptop bag",
+];
+
 export default function TagsPage() {
   const { email, ready, notes, withUser, toast } = useApp();
   const [tags, setTags] = useState<TagView[] | null>(null);
   const [label, setLabel] = useState("");
+  const [packBusy, setPackBusy] = useState(false);
   const [printing, setPrinting] = useState("");
   const newest = notes[0]?.id;
 
@@ -43,6 +55,28 @@ export default function TagsPage() {
     });
   };
 
+  const makeStarterPack = () => {
+    withUser(async () => {
+      setPackBusy(true);
+      try {
+        const res = await api<{ ok: boolean; created: number; skipped: number }>("/api/qr", "POST", {
+          action: "batch-register",
+          labels: STARTER_PACK_LABELS,
+        });
+        setTags(await api<TagView[]>("/api/qr"));
+        toast(
+          res.created > 0
+            ? `${res.created} starter ${res.created === 1 ? "tag" : "tags"} added — click Print all active tags for an A4 sheet.`
+            : "All 8 starter tags are already active."
+        );
+      } catch (err) {
+        toast(messageOf(err));
+      } finally {
+        setPackBusy(false);
+      }
+    });
+  };
+
   const linkFor = (t: TagView) => `${window.location.origin}/t/${t.token}`;
 
   return (
@@ -56,7 +90,21 @@ export default function TagsPage() {
           <button className="pill spark small" disabled={!ready} aria-busy={!ready}>Make a tag</button>
         </form>
         {ready && !email && <p className="hint">You’ll sign in with your institute Google account first, so alerts reach you.</p>}
-        {tags && tags.length > 1 && <button className="pill ghost small" onClick={() => setPrinting("all")}>Print all active tags</button>}
+        <div className="row" style={{ marginTop: 12, marginBottom: 16 }}>
+          <button
+            type="button"
+            className="pill ghost small"
+            disabled={!ready || packBusy}
+            onClick={makeStarterPack}
+          >
+            {packBusy ? "Creating starter pack…" : "Generate 8-tag starter pack (A4)"}
+          </button>
+          {tags && tags.length > 1 && (
+            <button type="button" className="pill light small" onClick={() => setPrinting("all")}>
+              Print all active tags
+            </button>
+          )}
+        </div>
         <div className="tag-list">
           {tags?.map((t) => (
             <article key={t.id} className={`tag ${t.active ? "" : "off"}`}>

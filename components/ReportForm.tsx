@@ -1,7 +1,8 @@
 "use client";
 
 import { photoCategory, titleCategory } from "../lib/detect-category";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { CampusItem } from "../lib/campus";
 import { api, embedPhoto, embedText, messageOf } from "../lib/client";
 import { useApp } from "./app-context";
 import { Dialog } from "./Dialog";
@@ -16,10 +17,11 @@ export interface ReportStart { kind: "Lost" | "Found"; category?: string }
 const orEmpty = (work: Promise<string>) =>
   Promise.race([work.catch(() => ""), new Promise<string>((r) => setTimeout(() => r(""), 45_000))]);
 
-export function ReportForm({ start, onClose, onDone }: {
+export function ReportForm({ start, onClose, onDone, onOpenCase }: {
   start: ReportStart;
   onClose: () => void;
   onDone: (r: { id: string; caseCode: string; matches: number }, kind: "Lost" | "Found") => void;
+  onOpenCase?: (id: string) => void;
 }) {
   const { config } = useApp();
   const categories = config.categories.filter((c) => c.enabled);
@@ -38,9 +40,34 @@ export function ReportForm({ start, onClose, onDone }: {
   const [clue, setClue] = useState("");
   const [desk, setDesk] = useState("");
   const [photo, setPhoto] = useState("");
+  const [possibleMatches, setPossibleMatches] = useState<CampusItem[]>([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const found = kind === "Found";
+
+  // Smart duplicate check: warn before posting if a matching opposite-kind case is already on the board.
+  useEffect(() => {
+    const q = title.trim();
+    if (q.length < 3) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void api<CampusItem[]>("/api/search", "POST", {
+        q,
+        kind: found ? "Lost" : "Found",
+        zone: "all",
+      })
+        .then((rows) => {
+          if (!cancelled) setPossibleMatches(rows.slice(0, 3));
+        })
+        .catch(() => {
+          if (!cancelled) setPossibleMatches([]);
+        });
+    }, 450);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [title, found]);
 
   const category = manual || suggestion || titleCategory(title, categories);
   function updatePhoto(src: string) {
@@ -65,6 +92,7 @@ export function ReportForm({ start, onClose, onDone }: {
     setDesk("");
     setError("");
     if (next === "Found" && zones.length > 1) setZones([]);
+    setPossibleMatches([]);
     setKind(next);
   }
 
@@ -160,6 +188,27 @@ export function ReportForm({ start, onClose, onDone }: {
             </label>
             <p className="hint">You can add the pickup point later, before approving a claim.</p>
           </>
+        )}
+
+        {title.trim().length >= 3 && possibleMatches.length > 0 && (
+          <div className="dup-check" role="status">
+            <b>{found ? "Someone already reported losing this" : "Wait — is one of these already found?"}</b>
+            <ul>
+              {possibleMatches.map((m) => (
+                <li key={m.id}>
+                  <div>
+                    <code>{m.caseCode}</code> <span>{m.title}</span>
+                    <small>{m.place} · {m.timeApprox}</small>
+                  </div>
+                  {onOpenCase && (
+                    <button type="button" className="link" onClick={() => onOpenCase(m.id)}>
+                      View case →
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
 
         {error && <p className="error" role="alert">{error}</p>}
