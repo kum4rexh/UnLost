@@ -15,25 +15,21 @@ export const artSrc = (category: string, photo?: string) => photo || STUDIO_PHOT
 export function ItemArt({ category, photo, priority, full }: {
   category: string; photo?: string; priority?: boolean; full?: boolean;
 }) {
+  const isStudio = !photo;
   const src = full ? photo || STUDIO_PHOTOS[category] : artSrc(category, photo);
 
   return (
-    <div className="w-full h-full relative overflow-hidden bg-[#071318]">
+    <div className={`item-art w-full h-full relative overflow-hidden ${isStudio ? "is-studio" : ""}`}>
       {src ? <Image unoptimized width={640} height={800}
         src={src}
         alt={category}
-        className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.06]"
+        className="item-art-img w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.06]"
         loading={priority || full ? "eager" : "lazy"}
         fetchPriority={priority || full ? "high" : "auto"}
         decoding="async"
       /> : <span className="no-photo">No photo</span>}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            "radial-gradient(circle at 50% 42%, transparent 48%, rgba(4, 11, 14, 0.42) 100%)",
-        }}
-      />
+      {isStudio && <div className="item-art-tint" aria-hidden="true" />}
+      <div className="item-art-vignette" aria-hidden="true" />
     </div>
   );
 }

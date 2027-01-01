@@ -9,7 +9,7 @@
 .rt-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: clamp(24px, 3vw, 48px); align-items: start; margin-top: 34px; }
 .cm { position: relative; height: clamp(460px, 74vh, 760px); border-radius: 28px; overflow: hidden; isolation: isolate; background: radial-gradient(90% 80% at 50% 45%, var(--hero-mid), var(--deep) 60%, var(--night)); transition: background 0.8s; }
 @media (min-width: 961px) { .cm:not(.big-map) { position: sticky; top: 84px; height: clamp(460px, calc(100vh - 110px), 760px); } }
-.cm.night { background: radial-gradient(90% 80% at 50% 45%, #17303f, #0a1a24 60%, #07131b); }
+.cm.night { background: radial-gradient(90% 80% at 50% 45%, var(--deep), var(--night) 60%, var(--ink)); }
 .cm-stage, .cm-stage canvas, .cm-labels { position: absolute; inset: 0; }
 .cm-stage canvas { cursor: grab; }
 .cm-stage canvas:active { cursor: grabbing; }
@@ -78,12 +78,12 @@
 #tear { padding: clamp(90px, 10vw, 150px) 0 clamp(60px, 6vw, 90px); background: var(--bone); color: var(--ink); overflow: clip; text-align: center; }
 #tear .rt-head { text-align: left; }
 .tix { display: flex; max-width: 1020px; height: clamp(230px, 30vw, 370px); margin: clamp(40px, 6vw, 80px) auto 34px; color: var(--bone); text-align: left; filter: drop-shadow(0 34px 34px rgba(6, 16, 20, 0.32)); transform: rotate(-2deg); }
-.tix-main { position: relative; flex: 1; min-width: 0; overflow: hidden; border-radius: 26px 0 0 26px; background: #0a2129; mask: radial-gradient(circle 7px at 100% 12px, transparent 96%, #000) 0 0 / 100% 24px; }
+.tix-main { position: relative; flex: 1; min-width: 0; overflow: hidden; border-radius: 26px 0 0 26px; background: var(--deep); mask: radial-gradient(circle 7px at 100% 12px, transparent 96%, #000) 0 0 / 100% 24px; }
 .tix-main > div:first-child { position: absolute; inset: -26% -4% -26% auto; width: 62%; height: auto; background: none; mask: linear-gradient(90deg, transparent, #000 40%); }
 .tix-text { position: absolute; z-index: 1; left: clamp(18px, 3vw, 42px); bottom: clamp(16px, 2.6vw, 36px); }
 .tix-text b { display: block; font: 800 clamp(27px, 5.4vw, 76px)/0.88 var(--display); text-transform: uppercase; }
 .tix-text span { display: block; margin-top: 10px; font-size: clamp(14px, 1.3vw, 17px); color: #cbd6d5; }
-.tix-stub { width: 31%; display: grid; place-content: center; gap: 8px; border-radius: 0 26px 26px 0; background: var(--hot); color: #1b0803; text-align: center; cursor: grab; touch-action: pan-y; user-select: none; transform-origin: 0 100%; transition: transform 0.5s var(--ease); mask: radial-gradient(circle 7px at 0 12px, transparent 96%, #000) 0 0 / 100% 24px; }
+.tix-stub { width: 31%; display: grid; place-content: center; gap: 8px; border-radius: 0 26px 26px 0; background: var(--hot); color: var(--hot-text); text-align: center; cursor: grab; touch-action: pan-y; user-select: none; transform-origin: 0 100%; transition: transform 0.5s var(--ease); mask: radial-gradient(circle 7px at 0 12px, transparent 96%, #000) 0 0 / 100% 24px; }
 .tix-stub:active { cursor: grabbing; }
 .tix-stub b { font: 800 clamp(28px, 5vw, 70px)/0.86 var(--display); text-transform: uppercase; }
 .tix-stub span { font-size: clamp(13px, 1.2vw, 16px); font-weight: 500; }
@@ -97,7 +97,7 @@
 .tear-pass .tix-stub b { font-size: clamp(32px, 4vw, 52px); }
 
 /* ---------- stamps ---------- */
-#stamps { padding: clamp(90px, 10vw, 150px) 0; background: var(--hot); color: #1b0803; }
+#stamps { padding: clamp(90px, 10vw, 150px) 0; background: var(--hot); color: var(--hot-text); }
 #stamps .album { margin-top: clamp(40px, 5vw, 70px); }
 #album { margin-top: 64px; }
 .album { --sw: 224px; --sh: 288px; display: flex; flex-wrap: wrap; gap: clamp(16px, 2.6vw, 40px); }
@@ -121,7 +121,7 @@
 .jump-btn { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; }
 .jump-btn:hover { background: rgba(127, 150, 150, 0.2); }
 .jump-btn .icon { width: 22px; height: 22px; }
-.jump { width: min(640px, calc(100vw - 32px)); max-width: none; margin: 14vh auto auto; padding: 0; border: 0; border-radius: 24px; overflow: hidden; background: #0f2a32; color: var(--bone); box-shadow: 0 50px 100px #000; }
+.jump { width: min(640px, calc(100vw - 32px)); max-width: none; margin: 14vh auto auto; padding: 0; border: 0; border-radius: 24px; overflow: hidden; background: var(--deep); color: var(--bone); box-shadow: 0 50px 100px #000; }
 .jump::backdrop { background: rgba(2, 6, 7, 0.72); backdrop-filter: blur(10px); }
 .jump[open] { animation: jump-in 0.35s var(--ease); }
 @keyframes jump-in { from { opacity: 0; transform: translateY(-20px) scale(0.96); } }

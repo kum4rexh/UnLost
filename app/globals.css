@@ -175,14 +175,14 @@ button { cursor: pointer; }
 #menu i { grid-row: 1 / 3; display: grid; place-items: center; width: clamp(48px, 8svh, 72px); aspect-ratio: 1; border-radius: 28%; background: var(--tint); color: var(--ink); transition: transform 0.5s var(--ease); }
 #menu .icon { width: 48%; height: 48%; }
 #menu b { align-self: end; font: 800 clamp(29px, min(8.5vw, 5.4svh), 54px)/0.95 var(--display); text-transform: uppercase; transition: color 0.25s; }
-#menu em { margin-left: 14px; padding: 5px 11px; border-radius: 99px; background: var(--hot); color: #1b0803; font: 600 13px/1 var(--body); text-transform: none; vertical-align: middle; }
+#menu em { margin-left: 14px; padding: 5px 11px; border-radius: 99px; background: var(--hot); color: var(--hot-text); font: 600 13px/1 var(--body); text-transform: none; vertical-align: middle; }
 #menu span { align-self: start; margin-top: 3px; font-size: clamp(14px, 1.9svh, 17px); line-height: 1.3; color: var(--mute); }
 #menu :is(a, button):hover b { color: var(--tint); }
 #menu :is(a, button):hover i { transform: rotate(-8deg) scale(1.06); }
 #menu .hot { margin-top: 10px; }
-#menu .hot :is(a, button) { padding-inline: 14px; border-radius: 24px; background: var(--hot); color: #1b0803; }
-#menu .hot i { background: #1b0803; color: var(--hot); }
-#menu .hot span, #menu .hot :is(a, button):hover b { color: #1b0803; }
+#menu .hot :is(a, button) { padding-inline: 14px; border-radius: 24px; background: var(--hot); color: var(--hot-text); }
+#menu .hot i { background: var(--hot-text); color: var(--hot); }
+#menu .hot span, #menu .hot :is(a, button):hover b { color: var(--hot-text); }
 @media (min-width: 700px) {
   #menu ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(32px, 6vw, 80px); }
   #menu li:nth-child(2):not(.hot) { border-top: 0; }
@@ -437,7 +437,7 @@ button { cursor: pointer; }
 .feats :is(a, button, label) { position: relative; display: block; width: 100%; height: 100%; padding: 24px 52px 26px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; transition: padding-left 0.35s var(--ease), background 0.28s ease; }
 .feats :is(a, button, label):hover { padding-left: 8px; background: rgba(239, 236, 228, 0.025); }
 .feats b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font: 800 clamp(30px, 3vw, 44px)/0.95 var(--display); text-transform: uppercase; transition: color 0.25s; }
-.feats em { padding: 5px 11px; border-radius: 99px; background: var(--hot); color: #1b0803; font: 600 13px/1 var(--body); text-transform: none; }
+.feats em { padding: 5px 11px; border-radius: 99px; background: var(--hot); color: var(--hot-text); font: 600 13px/1 var(--body); text-transform: none; }
 .feats span { display: block; max-width: 44ch; margin-top: 9px; color: var(--mute); text-wrap: pretty; }
 .feats input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
 .feats :is(a, button, label)::after { content: ""; position: absolute; right: 8px; top: 38px; width: 11px; height: 11px; border: solid var(--hot); border-width: 2px 2px 0 0; transform: rotate(45deg); transition: translate 0.4s var(--ease); }
@@ -446,7 +446,7 @@ button { cursor: pointer; }
 .feats label:focus-within { outline: 2px solid var(--hot); outline-offset: 3px; }
 
 /* ---------- cases ---------- */
-#bests { padding: clamp(80px, 10vw, 140px) 0; background: linear-gradient(#030a0d, #08191e 30%, var(--ink)); scroll-margin-top: 0; }
+#bests { padding: clamp(80px, 10vw, 140px) 0; background: linear-gradient(color-mix(in srgb, var(--ink) 92%, black), var(--night) 30%, var(--ink)); scroll-margin-top: 0; }
 .sec-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
 .sec-head h2 { margin: 0; font: 800 clamp(50px, 8vw, 122px)/0.88 var(--display); text-transform: uppercase; letter-spacing: -0.012em; }
 .sec-head p { margin: 0 0 0.4em; font-size: 18px; color: var(--mute); white-space: nowrap; }
@@ -471,7 +471,7 @@ button { cursor: pointer; }
 .story-pin { position: sticky; top: 0; height: 100svh; display: grid; align-items: center; padding: 84px 0 28px; }
 .stage { position: relative; height: 100%; max-height: 780px; border-radius: 32px; overflow: hidden; background: var(--night); }
 /* Whole calculator at any stage shape: the photo keeps its proportions and its edges fade into the backdrop */
-.stage > div:first-child { background: radial-gradient(circle at 50% 45%, #0f3641, #071a21 70%); }
+.stage > div:first-child { background: radial-gradient(circle at 50% 45%, var(--deep), var(--ink) 72%); }
 .stage img {
   width: auto; max-width: 100%; margin-inline: auto; object-fit: contain; transform: translateY(-3%) scale(1.15);
   mask: linear-gradient(to right, transparent, #000 16% 84%, transparent), linear-gradient(transparent, #000 10% 90%, transparent); mask-composite: intersect;
@@ -604,7 +604,7 @@ button { cursor: pointer; }
 /* ---------- dialogs ---------- */
 .dialog {
   width: min(560px, calc(100vw - 24px)); max-width: none; max-height: min(92dvh, 960px); margin: auto; padding: 0; border: 0; border-radius: 30px;
-  background: linear-gradient(170deg, #134049, #0a2027 38%, #081a20); color: var(--bone);
+  background: linear-gradient(170deg, var(--deep), var(--night) 40%, var(--ink)); color: var(--bone);
   box-shadow: inset 0 0 0 1px rgba(239, 236, 228, 0.13), 0 60px 120px -30px #000; overscroll-behavior: contain;
 }
 .dialog.wide { width: min(1060px, calc(100vw - 24px)); }
@@ -682,7 +682,7 @@ html:has(dialog[open]) { overflow: hidden; }
 .bell { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: inherit; }
 .bell:hover { background: rgba(127, 150, 150, 0.2); }
 .bell .icon { width: 23px; height: 23px; }
-.bell b { position: absolute; right: 2px; top: 3px; min-width: 19px; padding: 0 5px; border-radius: 99px; background: var(--hot); color: #1b0803; font-size: 12px; line-height: 19px; text-align: center; }
+.bell b { position: absolute; right: 2px; top: 3px; min-width: 19px; padding: 0 5px; border-radius: 99px; background: var(--hot); color: var(--hot-text); font-size: 12px; line-height: 19px; text-align: center; }
 
 /* ---------- photo search ---------- */
 .search .icon { opacity: 0.75; }
@@ -701,7 +701,7 @@ html:has(dialog[open]) { overflow: hidden; }
 .page > .big { margin-bottom: 24px; }
 .page-sub { max-width: 62ch; margin: 22px 0 36px; font-size: 18px; color: #c2cecd; }
 .page h2 { margin: 0 0 18px; font: 800 38px/1 var(--display); text-transform: uppercase; }
-body:has(.page) { background: radial-gradient(80vw 620px at 85% -120px, #15505c, transparent 70%) no-repeat var(--ink); }
+body:has(.page) { background: radial-gradient(80vw 620px at 85% -120px, var(--hero-mid), transparent 70%) no-repeat var(--ink); }
 .desk { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr); gap: clamp(32px, 5vw, 72px); }
 .desk section + section { margin-top: 54px; }
 .desk .cases { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
@@ -1151,4 +1151,40 @@ html.has-top-banner #hero {
 @keyframes bannerRise {
   from { opacity: 0; transform: translateY(-5px); }
   to { opacity: 1; transform: none; }
+}
+
+/* ---------- theme-matched studio item art backdrops ---------- */
+.item-art {
+  background: var(--night);
+}
+.item-art-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 42%, transparent 46%, color-mix(in srgb, var(--ink) 62%, transparent) 100%);
+}
+.item-art-tint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+/* Keep original Petrol renders untouched; smoothly grade studio backdrops for every other theme */
+html[data-theme]:not([data-theme="petrol"]) .item-art.is-studio .item-art-img {
+  filter: saturate(0.76) contrast(1.04);
+}
+html[data-theme]:not([data-theme="petrol"]) .item-art.is-studio .item-art-tint {
+  opacity: 1;
+  background:
+    radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--hero-mid) 58%, transparent), color-mix(in srgb, var(--deep) 74%, transparent) 58%, color-mix(in srgb, var(--ink) 92%, transparent) 100%);
+  mix-blend-mode: color;
+}
+/* Subtle ambient edge tint matching theme on light-section QR Tags card */
+.tags-photo {
+  background: var(--deep);
+  box-shadow: 0 30px 70px -28px color-mix(in srgb, var(--ink) 78%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--hero-mid) 35%, transparent);
+}
+.first-report > div:first-child {
+  box-shadow: 0 28px 64px -26px var(--ink), inset 0 0 0 1px color-mix(in srgb, var(--hero-mid) 32%, rgba(255, 255, 255, 0.08));
 }
