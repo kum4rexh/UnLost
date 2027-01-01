@@ -6,11 +6,11 @@ const MAX_API_BODY_BYTES = 1_200_000;
 function buildCsp(isHttps: boolean): string {
   const directives = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://apis.google.com",
+    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://apis.google.com https://www.gstatic.com https://ssl.gstatic.com",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",
     "img-src 'self' data: blob: https://lh3.googleusercontent.com",
-    "connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://project-d2cf84c5-8ddd-4bcc-a14.firebaseapp.com https://accounts.google.com",
+    "connect-src 'self' blob: https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://www.google.com https://www.gstatic.com https://ssl.gstatic.com https://project-d2cf84c5-8ddd-4bcc-a14.firebaseapp.com https://accounts.google.com",
     "worker-src 'self' blob:",
     "frame-src 'self' https://project-d2cf84c5-8ddd-4bcc-a14.firebaseapp.com https://accounts.google.com",
     "object-src 'none'",

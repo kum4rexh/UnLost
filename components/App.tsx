@@ -124,6 +124,40 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { void loadSession(); }, [loadSession]);
 
+  // Complete a redirect-based Google sign-in if the browser returned from one.
+  useEffect(() => {
+    if (!firebaseReady || !ready || session.email) return;
+    if (!readOAuthPending()) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const g = await loadGoogle();
+        const idToken = await g.finishRedirect();
+        clearOAuthPending();
+        if (!idToken || cancelled) return;
+        await api("/api/auth", "POST", { idToken });
+        seen.current = null;
+        cursor.current = 0;
+        await loadSession();
+        if (!cancelled) toast("Signed in");
+      } catch (e) {
+        clearOAuthPending();
+        if (!cancelled) {
+          const code = (e as { code?: string }).code ?? "";
+          toast(formatAuthError(code, e));
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [ready, session.email, loadSession, toast]);
+
+  // Preload Firebase Auth eagerly on /admin so popup opens inside the click gesture.
+  useEffect(() => {
+    if (firebaseReady && ready && !session.email && pathname.startsWith("/admin")) {
+      void loadGoogle().catch(() => null);
+    }
+  }, [ready, session.email, pathname]);
+
   useEffect(() => {
     const root = document.documentElement;
     if (pathname.startsWith("/admin")) {
@@ -279,56 +313,170 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 }
 
-type Google = { signIn: () => Promise<string> };
+const OAUTH_PENDING_KEY = "unlost_oauth_pending";
+
+function setOAuthPending() {
+  try {
+    sessionStorage.setItem(OAUTH_PENDING_KEY, "1");
+    localStorage.setItem(OAUTH_PENDING_KEY, String(Date.now()));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readOAuthPending(): boolean {
+  try {
+    if (sessionStorage.getItem(OAUTH_PENDING_KEY) === "1") return true;
+    const ts = Number(localStorage.getItem(OAUTH_PENDING_KEY) ?? "0");
+    return ts > 0 && Date.now() - ts < 10 * 60_000;
+  } catch {
+    return false;
+  }
+}
+
+function clearOAuthPending() {
+  try {
+    sessionStorage.removeItem(OAUTH_PENDING_KEY);
+    localStorage.removeItem(OAUTH_PENDING_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+type Google = {
+  signInPopup: () => Promise<string>;
+  signInRedirect: () => Promise<void>;
+  finishRedirect: () => Promise<string | null>;
+};
+
+let googleSingleton: Promise<Google> | null = null;
 
 /** Opens Google's account chooser and returns a token the server can check. Nothing stays signed in to Firebase. */
-async function loadGoogle(): Promise<Google> {
-  const [{ initializeApp, getApps }, F] = await Promise.all([import("firebase/app"), import("firebase/auth")]);
-  const app = getApps()[0] ?? initializeApp(firebaseConfig);
-  const auth = F.getAuth(app);
-  await F.setPersistence(auth, F.inMemoryPersistence);
-  const provider = new F.GoogleAuthProvider();
-  provider.setCustomParameters({ hd: "iiitm.ac.in", prompt: "select_account" });
-  return {
-    signIn: async () => {
-      const { user } = await F.signInWithPopup(auth, provider);
+function loadGoogle(): Promise<Google> {
+  if (googleSingleton) return googleSingleton;
+  googleSingleton = (async () => {
+    const [{ initializeApp, getApps }, F] = await Promise.all([import("firebase/app"), import("firebase/auth")]);
+    const app = getApps()[0] ?? initializeApp(firebaseConfig);
+    const auth = F.getAuth(app);
+    // Keep persistent browser storage during OAuth so mobile browsers don't lose initial state;
+    // we still sign out of Firebase immediately after reading the ID token.
+    await F.setPersistence(auth, F.browserLocalPersistence)
+      .catch(() => F.setPersistence(auth, F.browserSessionPersistence))
+      .catch(() => F.setPersistence(auth, F.inMemoryPersistence));
+
+    const provider = new F.GoogleAuthProvider();
+    provider.setCustomParameters({ hd: "iiitm.ac.in", prompt: "select_account" });
+
+    const exchangeUser = async (user: { email: string | null; getIdToken: () => Promise<string>; delete: () => Promise<void> }) => {
       const token = await user.getIdToken();
       // Someone outside the institute shouldn't leave an account behind in the Firebase project
       if (!INSTITUTE_EMAIL.test((user.email ?? "").toLowerCase())) await user.delete().catch(() => F.signOut(auth));
       else await F.signOut(auth);
       return token;
-    },
-  };
+    };
+
+    return {
+      signInPopup: async () => {
+        const { user } = await F.signInWithPopup(auth, provider, F.browserPopupRedirectResolver);
+        return exchangeUser(user);
+      },
+      signInRedirect: async () => {
+        setOAuthPending();
+        await F.signInWithRedirect(auth, provider, F.browserPopupRedirectResolver);
+      },
+      finishRedirect: async () => {
+        const res = await F.getRedirectResult(auth, F.browserPopupRedirectResolver);
+        if (!res?.user) return null;
+        return exchangeUser(res.user);
+      },
+    };
+  })().catch((err) => {
+    googleSingleton = null;
+    throw err;
+  });
+  return googleSingleton;
 }
 
 const POPUP: Record<string, string> = {
-  "auth/popup-blocked": "Your browser blocked the Google window. Allow pop-ups for this site and try again.",
+  "auth/popup-blocked": "Your browser blocked the Google pop-up. Allow pop-ups or use redirect sign-in below.",
   "auth/popup-closed-by-user": "The Google window was closed before you finished.",
-  "auth/cancelled-popup-request": "The Google window was closed before you finished.",
+  "auth/cancelled-popup-request": "The Google window was closed or replaced. Try again or use redirect sign-in below.",
+  "auth/redirect-cancelled-by-user": "Google sign-in was cancelled before finishing.",
   "auth/unauthorized-domain": "This address isn’t on the Firebase project’s authorised domains list yet.",
   "auth/network-request-failed": "Can’t reach Google. Check your connection and try again.",
+  "auth/web-storage-unsupported": "This browser is blocking site storage needed for sign-in. Open in Chrome or Safari and try again.",
+  "auth/operation-not-allowed": "Google sign-in is disabled in Firebase Console. Contact an admin.",
+  "auth/internal-error": "Google sign-in hit a temporary browser error. Try again or use redirect sign-in below.",
+  "auth/missing-initial-state": "Your browser cleared the sign-in session mid-way. Open this page in Chrome/Safari (not an in-app browser) and try again.",
 };
+
+const REDIRECT_HINT_CODES = new Set([
+  "auth/popup-blocked",
+  "auth/popup-closed-by-user",
+  "auth/cancelled-popup-request",
+  "auth/internal-error",
+  "auth/missing-initial-state",
+  "auth/web-storage-unsupported",
+]);
+
+function formatAuthError(code: string, err: unknown): string {
+  if (code && POPUP[code]) return POPUP[code];
+  if (code) return `Google sign-in didn’t work (${code}). Try again.`;
+  return messageOf(err);
+}
 
 function SignIn({ demo, onClose, onDone }: { demo: boolean; onClose: () => void; onDone: () => Promise<void> }) {
   const [error, setError] = useState("");
+  const [offerRedirect, setOfferRedirect] = useState(false);
   const [busy, setBusy] = useState(false);
-  const google = useRef<Promise<Google> | null>(null);
+  const [google, setGoogle] = useState<Google | null>(null);
+  const [prepError, setPrepError] = useState("");
 
-  // Load early, so the click itself can open the window without being blocked
+  // Resolve Firebase Auth before enabling click so signInWithPopup runs synchronously inside the user gesture.
   useEffect(() => {
-    if (firebaseReady) google.current ??= loadGoogle();
+    if (!firebaseReady) return;
+    let cancelled = false;
+    loadGoogle()
+      .then((g) => { if (!cancelled) { setGoogle(g); setPrepError(""); } })
+      .catch((e) => {
+        if (!cancelled) setPrepError(formatAuthError((e as { code?: string }).code ?? "", e));
+      });
+    return () => { cancelled = true; };
   }, []);
 
   const run = async (body: () => Promise<unknown>) => {
     setBusy(true);
     setError("");
+    setOfferRedirect(false);
     try {
       await api("/api/auth", "POST", await body());
       await onDone();
     } catch (e) {
-      google.current = google.current?.catch(() => loadGoogle()) ?? null;
       const code = (e as { code?: string }).code ?? "";
-      setError(POPUP[code] ?? (code ? "Google sign-in didn’t work. Try again." : messageOf(e)));
+      setError(formatAuthError(code, e));
+      if (REDIRECT_HINT_CODES.has(code) || /initial state|sessionStorage/i.test(messageOf(e))) {
+        setOfferRedirect(true);
+      }
+      setBusy(false);
+    }
+  };
+
+  const startPopup = () => {
+    if (!google) return;
+    // Call signInPopup synchronously inside the click handler so mobile browsers keep the user gesture.
+    const tokenPromise = google.signInPopup();
+    void run(async () => ({ idToken: await tokenPromise }));
+  };
+
+  const startRedirect = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const g = google ?? (await loadGoogle());
+      await g.signInRedirect();
+    } catch (e) {
+      clearOAuthPending();
+      setError(formatAuthError((e as { code?: string }).code ?? "", e));
       setBusy(false);
     }
   };
@@ -337,18 +485,29 @@ function SignIn({ demo, onClose, onDone }: { demo: boolean; onClose: () => void;
     <Dialog title="Sign in" onClose={onClose}>
       <h2 className="sheet-title">Sign in</h2>
       <p className="lead">Use your institute Google account. Only addresses ending in @iiitm.ac.in can get in.</p>
-      <button className="pill light google" disabled={busy || !firebaseReady}
-        onClick={() => void run(async () => ({ idToken: await (await (google.current ??= loadGoogle())).signIn() }))}>
+      <button className="pill light google" disabled={busy || !firebaseReady || (!google && !prepError)}
+        onClick={() => {
+          if (google) startPopup();
+          else {
+            setPrepError("");
+            loadGoogle().then((g) => { setGoogle(g); }).catch((e) => setPrepError(formatAuthError((e as { code?: string }).code ?? "", e)));
+          }
+        }}>
         <svg viewBox="0 0 48 48" aria-hidden="true">
           <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
           <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
           <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
           <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
         </svg>
-        {busy ? "Signing in…" : "Continue with Google"}
+        {busy ? "Signing in…" : firebaseReady && !google && !prepError ? "Preparing…" : "Continue with Google"}
       </button>
       {!firebaseReady && <p className="hint">Google sign-in isn’t connected to this site yet.</p>}
-      {error && <p className="error" role="alert">{error}</p>}
+      {(error || prepError) && <p className="error" role="alert">{error || prepError}</p>}
+      {offerRedirect && firebaseReady && (
+        <button type="button" className="pill ghost small" disabled={busy} onClick={() => void startRedirect()}>
+          Try redirect sign-in instead
+        </button>
+      )}
       {demo && (
         <div className="demo">
           <p>Test accounts, on this computer only</p>

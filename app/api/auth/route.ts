@@ -4,7 +4,7 @@ import { sessions, users } from "../../../db/schema";
 import { DEMO_ACCOUNTS } from "../../../lib/campus";
 import { ensureDb } from "../../../lib/ensure-db";
 import { firebaseConfig } from "../../../lib/firebase-config";
-import { verifyGoogleToken } from "../../../lib/google-token";
+import { verifyGoogleTokenDetailed } from "../../../lib/google-token";
 import { checkRateLimit, clientIp } from "../../../lib/rate-limit";
 import { COOKIE, demoSignIn, fail, isAdmin, json, randomFrom, sha256, viewer } from "../../../lib/server";
 import { studentOf } from "../../../lib/student";
@@ -41,8 +41,15 @@ export async function POST(r: Request) {
   }
 
   const demo = demoSignIn() ? DEMO_ACCOUNTS.find((d) => d.email === body.demo) : undefined;
-  const person = demo ?? (await verifyGoogleToken(String(body.idToken ?? ""), firebaseConfig.projectId));
-  if (!person) return fail("Only @iiitm.ac.in Google accounts can sign in.", 403);
+  let person: { email: string; name: string } | null = demo ?? null;
+  if (!person) {
+    const result = await verifyGoogleTokenDetailed(String(body.idToken ?? ""), firebaseConfig.projectId);
+    if (!result.ok) {
+      console.warn("[auth] rejected:", result.reason);
+      return fail(result.message, result.status);
+    }
+    person = result.user;
+  }
 
   await getDb().insert(users).values({ email: person.email, name: person.name }).onConflictDoUpdate({ target: users.email, set: { name: person.name } });
   const token = randomFrom("0123456789abcdef", 64);
