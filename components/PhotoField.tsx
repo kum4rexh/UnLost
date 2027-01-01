@@ -7,14 +7,14 @@ import { Icon } from "./Icons";
 const MAX_DIM = 960;
 
 /**
- * Picks a photo (or enforces live direct camera capture when cameraOnly is true)
+ * Picks a photo (with an optional direct live camera button alongside gallery upload)
  * and lets the reporter paint over names, roll numbers or faces before it leaves the device.
  */
-export function PhotoField({ label, hint, required, cameraOnly = false, onChange }: {
+export function PhotoField({ label, hint, required, showDirectCamera = false, onChange }: {
   label: string;
   hint?: string;
   required?: boolean;
-  cameraOnly?: boolean;
+  showDirectCamera?: boolean;
   onChange: (dataUrl: string) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -55,7 +55,6 @@ export function PhotoField({ label, hint, required, cameraOnly = false, onChange
   const openCamera = async () => {
     setError("");
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      // Older browsers without getUserMedia fall back to hardware camera capture only.
       fallbackInputRef.current?.click();
       return;
     }
@@ -76,11 +75,11 @@ export function PhotoField({ label, hint, required, cameraOnly = false, onChange
     } catch (err) {
       const name = (err as { name?: string })?.name ?? "";
       if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-        setError("Camera permission denied. Allow camera access in your browser settings to report a found item.");
+        setError("Camera permission denied. Allow camera access or choose a photo from your gallery.");
       } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-        setError("No camera found on this device. Reporting a found item requires a live camera photo.");
+        setError("No camera found on this device. You can choose a photo from your gallery instead.");
       } else {
-        setError("Could not start the camera. Close other apps using it and try again.");
+        setError("Could not start the camera. Close other apps using it or choose from your gallery.");
       }
     } finally {
       setCamBusy(false);
@@ -138,6 +137,7 @@ export function PhotoField({ label, hint, required, cameraOnly = false, onChange
     e.target.value = "";
     if (!file) return;
     setError("");
+    stopCamera();
     try {
       original.current = await toCanvas(file);
       setHas(true);
@@ -149,18 +149,29 @@ export function PhotoField({ label, hint, required, cameraOnly = false, onChange
 
   return (
     <div className="photo-field">
-      {cameraOnly ? (
+      {showDirectCamera ? (
         <>
           {!camOpen && (
-            <button
-              type="button"
-              className={`drop drop-btn ${has ? "has" : ""}`}
-              disabled={camBusy}
-              onClick={() => void openCamera()}
-            >
-              <Icon name="camera" />
-              <span>{camBusy ? "Opening camera…" : has ? "Retake live photo" : label}</span>
-            </button>
+            <div className={`photo-choice ${has ? "has" : ""}`}>
+              <button
+                type="button"
+                className={`drop drop-btn ${has ? "has" : ""}`}
+                disabled={camBusy}
+                onClick={() => void openCamera()}
+              >
+                <Icon name="camera" />
+                <span>{camBusy ? "Opening camera…" : has ? "Retake photo" : "Use camera"}</span>
+              </button>
+              <label className={`drop ${has ? "has" : ""}`}>
+                <Icon name="grid" />
+                <span>{has ? "Choose another" : "From gallery"}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFile}
+                />
+              </label>
+            </div>
           )}
           <input
             ref={fallbackInputRef}
