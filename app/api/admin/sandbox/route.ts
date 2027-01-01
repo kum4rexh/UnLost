@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { ensureDb } from "../../../../lib/ensure-db";
 import { fail, isAdmin, json, viewer } from "../../../../lib/server";
+import { getSandboxCounts, resetSandboxData, seedSandboxSamples } from "../../../../lib/sandbox-ops";
 import { testContext } from "../../../../lib/test-context";
 import { testAccounts } from "../../../../lib/test-accounts";
 import * as items from "../../items/route";
@@ -37,7 +38,20 @@ async function dispatch(r: Request) {
     if (key === "POST start") {
       await ensureDb();
       await db.batch(testAccounts.map(a => db.prepare("INSERT OR IGNORE INTO users (email,name) VALUES (?,?)").bind(a.email,a.name)));
-      return json({ ok: true });
+      return json({ ok: true, counts: await getSandboxCounts() });
+    }
+    if (key === "GET stats") {
+      return json({ ok: true, counts: await getSandboxCounts() });
+    }
+    if (key === "POST seed") {
+      const seeded = await seedSandboxSamples();
+      return json({ ok: true, added: seeded.added, counts: seeded.counts });
+    }
+    if (key === "POST reset") {
+      const b = (await r.json().catch(() => ({}))) as { confirm?: boolean };
+      if (b.confirm !== true) return fail("Confirmation required to reset test mode data.", 400);
+      const cleared = await resetSandboxData();
+      return json({ ok: true, counts: cleared.counts });
     }
     if (!handle) return fail("Unavailable in test mode.", 404);
     const response = await handle(r);

@@ -34,6 +34,7 @@ import { ensureDb } from "../../../lib/ensure-db";
 import { firebaseReady } from "../../../lib/firebase-config";
 import { canPush } from "../../../lib/push";
 import { checkRateLimit } from "../../../lib/rate-limit";
+import { getSandboxCounts, resetSandboxData, seedSandboxSamples } from "../../../lib/sandbox-ops";
 import { canMail, COOKIE, demoSignIn, fail, getAdminEmails, isAdmin, json, notify, randomFrom, sha256, viewer } from "../../../lib/server";
 import { deletePhoto } from "../../../lib/storage";
 
@@ -245,10 +246,12 @@ export async function GET(r: Request) {
   for (const x of reportRows) reportsByEmail.set(x.email, (reportsByEmail.get(x.email) ?? 0) + 1);
   for (const c of claimRows) claimsByEmail.set(c.claimantEmail, (claimsByEmail.get(c.claimantEmail) ?? 0) + 1);
 
+  const testCounts = await getSandboxCounts();
   return json({
     me,
     admins: getAdminEmails(),
     counts,
+    testCounts,
     env: {
       pushEnabled: canPush(),
       mailEnabled: canMail(),
@@ -553,95 +556,24 @@ export async function POST(r: Request) {
   }
 
   if (action === "seed-test-data") {
-    const now = Date.now();
-    const today = new Date().toISOString().slice(0, 10);
-    const samples = [
-      {
-        title: "[TEST] Black Casio FX-991EX",
-        category: "calculator",
-        place: "Academic Block",
-        zone: "academic",
-        zones: "academic",
-        kind: "Found",
-        timeApprox: "10:30 AM",
-        details: "Sample admin test item found near LT-1.",
-        hiddenClue: "tiny blue dot on back",
-        deskLocation: "Academic Block Desk",
-        status: "At desk",
-      },
-      {
-        title: "[TEST] White TWS earbuds case",
-        category: "earbuds",
-        place: "Central Library",
-        zone: "library",
-        zones: "library",
-        kind: "Found",
-        timeApprox: "12:15 PM",
-        details: "Sample admin test item found on 2nd floor reading table.",
-        hiddenClue: "silver initial engraved",
-        deskLocation: "Library Issue Counter",
-        status: "Open",
-      },
-      {
-        title: "[TEST] Brass hostel room keys",
-        category: "keys",
-        place: "Aravali Hostel",
-        zone: "aravali",
-        zones: "aravali",
-        kind: "Lost",
-        timeApprox: "01:45 PM",
-        details: "Sample admin test lost report near hostel mess corridor.",
-        hiddenClue: "",
-        deskLocation: "",
-        status: "Open",
-      },
-      {
-        title: "[TEST] 65W USB-C laptop charger",
-        category: "charger",
-        place: "Main Gate Desk",
-        zone: "desk",
-        zones: "desk",
-        kind: "Found",
-        timeApprox: "03:00 PM",
-        details: "Sample admin test charger turned in at security desk.",
-        hiddenClue: "yellow velcro strap",
-        deskLocation: "Main Gate Security Cabin",
-        status: "At desk",
-      },
-    ];
-    for (const s of samples) {
-      const [num] = await db
-        .update(caseCounter)
-        .set({ last: sql`${caseCounter.last} + 1` })
-        .where(eq(caseCounter.id, 1))
-        .returning();
-      await db.insert(reports).values({
-        id: `test-${crypto.randomUUID().slice(0, 8)}`,
-        caseCode: `UL-${String(num?.last ?? 1).padStart(3, "0")}`,
-        owner: "admin-seed",
-        title: s.title,
-        category: s.category,
-        place: s.place,
-        zone: s.zone,
-        zones: s.zones,
-        kind: s.kind,
-        date: today,
-        timeApprox: s.timeApprox,
-        details: s.details,
-        hiddenClue: s.hiddenClue,
-        deskLocation: s.deskLocation,
-        route: "Untagged",
-        semanticTags: "test sample admin",
-        email: me,
-        photo: "",
-        imageVec: "",
-        textVec: "",
-        status: s.status,
-        created: now,
-      });
+    try {
+      const { added, counts: testCounts } = await seedSandboxSamples();
+      await logAudit(me, "seed-test-data", `Seeded ${added} sample items in Test Mode sandbox only`);
+      return json({ ok: true, target: "sandbox", added, counts: await loadCounts(), testCounts });
+    } catch (e) {
+      return fail(e instanceof Error ? e.message : "Test storage unavailable.", 503);
     }
-    await logAudit(me, "seed-test-data", `Seeded ${samples.length} sample test cases`);
-    return json({ ok: true, added: samples.length, counts: await loadCounts() });
+  }
+
+  if (action === "reset-test-data") {
+    if (b.confirm !== true) return fail("Confirmation required to reset test mode data.", 400);
+    try {
+      const { counts: testCounts } = await resetSandboxData();
+      await logAudit(me, "reset-test-data", "Reset all data in Test Mode sandbox");
+      return json({ ok: true, target: "sandbox", counts: await loadCounts(), testCounts });
+    } catch (e) {
+      return fail(e instanceof Error ? e.message : "Test storage unavailable.", 503);
+    }
   }
 
   if (action === "clear-data") {

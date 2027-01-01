@@ -137,15 +137,35 @@ export async function checkAdmin(port) {
   assert.ok((await req("/api/config")).json.zones.some((z) => z.id === "e2e-lot"));
   assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "delete-zone", id: "e2e-lot" }) }, adminCookie)).status, 200);
 
-  // 8. Seed test data -> edit -> bulk status -> clear requires confirm:true
+  // 8. Seed test data -> MUST go to Test Mode sandbox ONLY (live DB stays untouched)
+  const beforeSeedLive = (await req("/api/admin", {}, adminCookie)).json.counts.reports;
   const seed = await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "seed-test-data" }) }, adminCookie);
   assert.equal(seed.status, 200);
+  assert.equal(seed.json.target, "sandbox");
   assert.equal(seed.json.added, 4);
-  const afterSeed = await req("/api/admin", {}, adminCookie);
-  const seededIds = afterSeed.json.reports.filter((r) => r.owner === "admin-seed").map((r) => r.id);
-  assert.ok(seededIds.length >= 4);
-  assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "bulk-reports", reportIds: seededIds.slice(0, 2), op: "At desk" }) }, adminCookie)).status, 200);
-  assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "update-report", id: seededIds[0], title: "[TEST] Edited Title", details: "Edited detail" }) }, adminCookie)).status, 200);
+  assert.ok(seed.json.testCounts.reports >= 4);
+  const afterSeedLive = (await req("/api/admin", {}, adminCookie)).json.counts.reports;
+  assert.equal(afterSeedLive, beforeSeedLive, "seed-test-data must never write into live DB");
+
+  // Sandbox reset requires confirm:true and leaves live DB untouched
+  assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "reset-test-data", confirm: false }) }, adminCookie)).status, 400);
+  assert.equal((await req("/api/admin/sandbox?resource=reset&actor=a", { method: "POST", body: JSON.stringify({ confirm: false }) }, adminCookie)).status, 400);
+  const resetTest = await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "reset-test-data", confirm: true }) }, adminCookie);
+  assert.equal(resetTest.status, 200);
+  assert.equal(resetTest.json.testCounts.reports, 0);
+  assert.equal(resetTest.json.testCounts.claims, 0);
+  assert.equal(resetTest.json.testCounts.qrTags, 0);
+
+  // Direct sandbox seed + reset routes work cleanly
+  const sbSeed = await req("/api/admin/sandbox?resource=seed&actor=a", { method: "POST", body: JSON.stringify({}) }, adminCookie);
+  assert.equal(sbSeed.status, 200);
+  assert.equal(sbSeed.json.added, 4);
+  assert.equal(sbSeed.json.counts.reports, 4);
+  const sbReset = await req("/api/admin/sandbox?resource=reset&actor=a", { method: "POST", body: JSON.stringify({ confirm: true }) }, adminCookie);
+  assert.equal(sbReset.status, 200);
+  assert.equal(sbReset.json.counts.reports, 0);
+
+  // clear-data confirm guard on live DB
   assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "clear-data", scope: "seeded", confirm: false }) }, adminCookie)).status, 400, "clear-data without confirm must 400");
   assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "clear-data", scope: "seeded", confirm: true }) }, adminCookie)).status, 200);
 

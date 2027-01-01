@@ -36,6 +36,10 @@ interface AdminPayload {
     stamps: number; users: number; sessions: number; pushSubscriptions: number; rateLimits: number;
     customCategories: number; customZones: number; caseCounter: number;
   };
+  testCounts?: {
+    reports: number; lost: number; found: number; open: number; returned: number; seeded: number;
+    claims: number; qrTags: number; notifications: number; stamps: number; rateLimits: number;
+  } | null;
   env: {
     pushEnabled: boolean; mailEnabled: boolean; storageMode: string; firebaseReady: boolean; demoMode: boolean; dbBound: boolean;
   };
@@ -280,7 +284,7 @@ export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigCh
             </h1>
           </div>
           <div style={{ display: "grid", gap: 10, justifyItems: "end" }}>
-            <TestLauncher disabled={busy || anyDirty} />
+            <TestLauncher disabled={busy || anyDirty} onSandboxChanged={() => void load()} />
             {anyDirty ? (
               <button className="pill spark" disabled={busy} onClick={() => void saveAllPending()}>
                 {busy ? "Deploying…" : "Save & deploy live"} <span className="ar" />
@@ -478,16 +482,33 @@ export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigCh
 
               <section className="adm-card">
                 <h2>Quick Testing Actions</h2>
-                <p className="sub">Seed sample reports, ping Web Push alerts, or reset rate limits in one click.</p>
+                <p className="sub">
+                  Seeding and resetting here apply to the <b>isolated Test Mode sandbox only</b> — live student data is never modified.
+                  {data.testCounts && (
+                    <> Sandbox currently holds <b>{data.testCounts.reports}</b> {data.testCounts.reports === 1 ? "report" : "reports"}, <b>{data.testCounts.claims}</b> claims &amp; <b>{data.testCounts.qrTags}</b> QR tags.</>
+                  )}
+                </p>
                 <div className="adm-row">
-                  <button className="adm-btn primary" disabled={busy} onClick={() => void act({ action: "seed-test-data" }, "Seeded 4 sample test items live")}>Seed 4 test items</button>
-                  <button className="adm-btn" disabled={busy || counts.seeded === 0} onClick={() => setConfirm({
-                    title: "Clear seeded test items?",
-                    body: `Removes all ${counts.seeded} reports tagged owner=admin-seed and their linked claims/alerts.`,
-                    scope: "seeded",
-                  })}>Clear test seeds ({counts.seeded})</button>
+                  <button
+                    className="adm-btn primary"
+                    disabled={busy}
+                    onClick={() => void act({ action: "seed-test-data" }, "Seeded 4 sample items in Test Mode only")}
+                  >
+                    Seed 4 items (Test mode)
+                  </button>
+                  <button
+                    className="adm-btn danger"
+                    disabled={busy || (data.testCounts ? data.testCounts.reports === 0 && data.testCounts.claims === 0 && data.testCounts.qrTags === 0 && data.testCounts.notifications === 0 : false)}
+                    onClick={() => setConfirm({
+                      title: "Reset Test Mode data?",
+                      body: "Wipes all reports, claims, QR tags, alerts, stamps, and rate limits inside the isolated Test Mode sandbox (and resets its case counter to UL-001). Live student data is untouched.",
+                      scope: "test-mode",
+                    })}
+                  >
+                    Reset test data ({data.testCounts?.reports ?? 0})
+                  </button>
                   <button className="adm-btn" disabled={busy} onClick={() => void act({ action: "send-test-alert", target: "me", title: "Test alert from /admin", body: "In-app + Web Push delivery check." }, "Test alert sent to you")}>Ping my alerts</button>
-                  <button className="adm-btn" disabled={busy} onClick={() => void act({ action: "clear-data", scope: "rate-limits", confirm: true }, "Rate limits cleared")}>Clear rate limits ({counts.rateLimits})</button>
+                  <button className="adm-btn" disabled={busy} onClick={() => void act({ action: "clear-data", scope: "rate-limits", confirm: true }, "Rate limits cleared")}>Clear live rate limits ({counts.rateLimits})</button>
                 </div>
               </section>
             </div>
@@ -1313,6 +1334,10 @@ export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigCh
                   const spec = confirm;
                   setConfirm(null);
                   setConfirmText("");
+                  if (spec.scope === "test-mode") {
+                    await act({ action: "reset-test-data", confirm: true }, "Test Mode sandbox reset to empty");
+                    return;
+                  }
                   await act(
                     {
                       action: "clear-data",
