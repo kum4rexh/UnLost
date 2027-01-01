@@ -5,7 +5,7 @@ type Report = Pick<typeof reports.$inferSelect, "title" | "details" | "place" | 
   "zones" | "date" | "timeApprox" | "imageVec">;
 
 /** Everyday words that name the same object. Used beside CLIP, and alone while it loads. */
-const SAME_THING: Record<string, string[]> = {
+export const SAME_THING: Record<string, string[]> = {
   calculator: ["calculator", "calc", "scientific", "graphing", "casio", "maths", "math"],
   earbuds: ["earbuds", "earbud", "airpods", "earphones", "headphones", "pods", "buds", "tws"],
   keys: ["key", "keys", "keychain", "keyring"],

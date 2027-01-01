@@ -1,5 +1,7 @@
 "use client";
 
+import { TestLauncher } from "../../components/TestMode";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnnouncementBanner } from "../../components/AnnouncementBanner";
 import { usePointerFrame } from "../../components/motion";
@@ -278,6 +280,7 @@ export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigCh
             </h1>
           </div>
           <div style={{ display: "grid", gap: 10, justifyItems: "end" }}>
+            <TestLauncher disabled={busy || anyDirty} />
             {anyDirty ? (
               <button className="pill spark" disabled={busy} onClick={() => void saveAllPending()}>
                 {busy ? "Deploying…" : "Save & deploy live"} <span className="ar" />

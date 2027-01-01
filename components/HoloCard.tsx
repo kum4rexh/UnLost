@@ -52,7 +52,7 @@ export function HoloCard({
     >
       <span className="holo-face">
         <span className="holo-art">
-          <ItemArt category={item.category} photo={item.photo} priority={priority} />
+          <ItemArt title={item.title} category={item.category} photo={item.photo} priority={priority} />
         </span>
         <span className="holo-foil" aria-hidden="true" />
         <span className="holo-top">

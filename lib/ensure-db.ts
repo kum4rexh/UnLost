@@ -1,17 +1,10 @@
-import { env } from "cloudflare:workers";
+import { STUDIO_VECTORS } from "./studio-vectors";
+import { database, testContext } from "./test-context";
 
 import { demoSignIn } from "./server";
 
 let ready = false;
-
-/** MobileCLIP-S0 embeddings of the studio photos the seeded demo cases use (int8, base64). */
-const STUDIO_VECTORS: Record<string, string> = {
-  "calculator": "JeEc4AUQKOkA2xIKAv4dBNcP5bwf5/EM7wG3CPoXDQfz6pgT7/gDLPoLGQjzIP4EIAXdGgvhwO0fAwfw6RC+9cWWGBH35xD9/gMA7yAMAublBADmAADQCxHz6RkLGuDqCPfX8PX1CQIn+v74/IEP+hH/EvH59hkQExcs+w4QA//1LgIi9An/6twV/hD97eb8+Q7yCf368+Ye/fj3Bw7u9Rjq/gNO7uz12/z/8Snt7u/Z9Ckp/fsbzQASIfrcAvMC+hP7GxLvciIGFPX2+wkS5CMN/hX3Q+oE+NP4AO787PoWGAXmHgr1HDFG7hoMAu8E/ewM8Pv5DRD6BAn3/QT6CBQKLQHI6SPwKeYA5u0L+icNzwng/M3vAvLkyO/Z/gIQ/Rb2FPnqGvzt+vXs5Ano/+jw4vLm6SDyF9r87ALzFgH+/Ofr1ugKEP4vFhcG+ff6G/4O8SQW+/c68wb2wvXo2JoU8Pz38N3w+/A99Q7vBDYEAOT6/uEj//0L+/TnHPnp/Sj3GeADCv7mA9kSHQLzBgnABfT1Cv4FChZJ+xLxHwzs8xj3EAkM6x4XA/31/doMAgzc+A8CGNLlTBIHAvEFNPkfAtEEDO4R2vMEEPcO8AbpAOz79733Ghb45fgC9AIK7gvy/xTtGekDAgnqDvdByuUKD/72AfD19P/8AvRTHfY=",
-  "charger": "BPgn+g3zLu3/IggR9wcPEOr3+uAo+uADDe4Y7+L2+iPp87MKAwHUPvL6IhYv8vL28gQF6wUDsvsRDPoAHsgALBee+erv5fgH+/UDFSAN/QTO8QX94P3o+QX/9uzz+9X30RgW/+T5/wXxBvkT6oEI9+4NEOUA+PX1+wQF3tsUDBbzOvgRvgc6ANf7DQUAC90RAA76vewT++wU6QLwChTs9w0I//DzEP4HGvD6FwECBebRDREPKPckE78EEwz1F/0A9uf46PH/awjlDBD49Pv9GBsBAuv/MQ30GpP1/h4LDA3v7Uz6+wIE1+kE8wIe8vvd9injDgn/9w8WD+XsEAD5FPP64v7XAuoj+/Hr+vr+DVQLCgf7IeIJ7/P2wQ4I++ja/g755AvuFPr2BfwHLCf++Cbu9jj97voC/vEO/ggB8vYLC+AMAgsX9/AkDRgZ/+0E/ebo7hwN8RMD3xUQ7vj048X8BtfpA/kDCDf8IAf9BS8LBwPqF+HwBj314/4ABgYHAQH2/wMDDfbqDRYA8PwLCuvq1/b7CgMXE/ogARYbEOsV9+3/BQIF9ADpCgMS9fzrA/7jCP8J/RcK+gEIFgUF8wn8AAwA+w78CwUPFfkK3gE19Aoi/ugJA/ktHvPVB/sbAxIC7v3/LA/z8f8CDdrt3+AwBBvv+QoN7/7z8/E49f0=",
-  "earbuds": "HgsUBBL9Nt0GFP8XCAYVAucR9fn09dAWEePk/eX+D/j79rr8/v7hPtL5+iECAfAFBBL/7gT/vhsh9wInEyLzIiWVAPzh3v32CdwTAAr/BfAP/QQT+gP1/Q8bAPHc+O3+IuIQAOr9Bf7o/wD45KoMAPDnJe0F/vsmBvsG5vsm/vHpOvbt7O0PCMrV8v8ICe0FGRHx4+f7Dgwb2QQKDRDX7QsFEQvc9u34B+L5EA4B//DG9Sj9A/wM6cIFDB37AO4B+//67vP/fwAFAwn79gACEBX98vAFDw3tRaAHAgIFBgLF7RsFHP4Z5C9e5QT7/u4A6wfoC/MBAxAEAQ7cAQodCA4M4Q7K/c39Je4C9/ILF2Me3+/38aj+A+/p7P0Y7f/W+hMN7f8BCPv78/75QST7BRoBEiv11A8CDOcBEwANAvz+/f8V7vMI9/chEAsg7/8E9/Lm+f4F4BISHfv47vz289LyC/MD/v4QLiQQCQvt/wwU9gfxFwTt7jr84AXk//wW+xEIHA3u+AH/CPry/O79BwDq5/oB9fjmIRQe/gMSFu4DCRMPBwT3/Az2CfUL7hAB7wgoAxYH+RL7CvoAC/UCDR/8EA30AwEL/hD+7uP3AAAT8gsiBgMQ+NEA/ObsAhIPCfsLCA7uJf3vAuX5/+Hs1OMeAyn+9vYL/gb2CBQs8Ps=",
-  "id": "DOor/gPaCK/yGvUUBBIWA/rx+/Dy+yj1BfP/BPgS9xAN/9v97/PmFQgD/gEG9vcN+fzfCRLvFB39EgHyDg0IKP6B9PX30xcOAhrxAwL28fgxDiP3DP7dAATq4Q4FC+P8HCn5AvP7CvQXBAvvGZQKFgUMBAAED/oREAP7Iwbg/fTxTfsH7vgG/M8A+Oz4CP4ADhL45wzn9doU+xXs/AzqCAgHCPMgAP4QCQ0OF+L2Afb8AgIdGPs28Pz89vDjBxMA/x0DCusGaeoIDvP6BwX8/hL75hEV8gQDVdn69Pb59vsWHB3kCeoB+9gCz+7w8RUi8hjxGwb88Rz8BAD3C/4ADB4EFPnR+ewMHfofDQD2BQIO9foK5rQEBvDz2+n7APvr9PT2/gf8HBoO8Bb2+OYM7vjp+dwf6QoB8e0V/wwM7gInCir9G/8NFf8iDgIB8hUB7+QK8AX1Bg0NBQEn+w4FCNsY+ADyDusGD//+EvDnIiX+8vb9EPEHEur49fT3Ggz/+gz2Cdr9GxMMChj48wzyDQYJ5PIC5vf7EQIhGP8KBQLz/e4C/PT5DfriF/Lh9e4NC/sf8/gK+OcTQvf/AAAYEQv9Awn9CgT0+eENEOTz+QP/8AgoB+cW79oC7gb4BPkbABj+7PUMIA39AxEPA/IG6wDzC/DzEALyG+wEBuoM+Aw=",
-  "keys": "D/ksCQD8IxvpCfQGBiMIGAPtANMgCD8R5A0BFwPy8wf5D9LnBvzvDxL4BPQCBAocDu0pGQzr6f/o/xgp9QvtDBuBye/01fHdCUYL+gT8GOQPBAH4NfLr7Prw/w8J1+AA5grw6wf7F/j17QDM7cXsG/4b5gEM+ev3AOv+Ef4W/fkfN/UQAP/36+gW/fwK8/IF/Rb22xTwAen/7vr1Bgbs9e0jBPdBCvfp9fL6DxUTCOb9LfI0Fu4E8GAHAvv+BBEAFAj/NOrzWPz4Jfvs9O8V9P/r/BD+9APsFsEh+NwZ9PnwLRLkIdEG+vId0wzx4xcP/PTsDv0N9gnvASf86v/6EB7zEAfc/vP8AyIY9O322xkK3vnr3uDz/+sHvxTBCeuu8+8WIQX6HBrw3gH66OXgEvjl5s0k7/n1/Q/85/cRAPD7Ce4DDQEdJAkU9C8EAfUJ6AwA/O0ABBsXvwkG3v4M5sf9Ad7tCPET8Pv/DvjoSSYT5f766PwA7ggE7QUsSC4C/hXQHLr79Rk7+wkP8wn7+gYQ+AAI+vfoBwgC5fsn9AL8Bu3//AQDAQjrBfr4/g7lFAr3AQQUH/ATNRPf3gP5Fh3cGBf5DQYFGiQFEAH+HfsPDOUV+wsG5NAH+wckAOX/Dw33EggJHg31FhD55+v16gAgCOQQ7wj5OB3xGQEw7Qg="
-};
+let testReady = false;
 
 /** Columns added after the first release; existing databases get them on the next request. */
 const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
@@ -19,6 +12,7 @@ const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["reports", "image_vec", "TEXT NOT NULL DEFAULT ''"],
   ["reports", "text_vec", "TEXT NOT NULL DEFAULT ''"],
   ["claims", "code_checked", "INTEGER NOT NULL DEFAULT 0"],
+  ["claims", "pickup_point", "TEXT NOT NULL DEFAULT ''"],
   ["claims", "lost_report_id", "TEXT NOT NULL DEFAULT ''"],
   ["claims", "evidence", "TEXT NOT NULL DEFAULT ''"],
   ["sessions", "via", "TEXT NOT NULL DEFAULT 'demo'"],
@@ -181,8 +175,9 @@ const SEED_REPORTS = [
 ];
 
 export async function ensureDb() {
-  if (ready) return;
-  const db = env.DB;
+  const testing = Boolean(testContext.getStore());
+  if (testing ? testReady : ready) return;
+  const db = database();
   if (!db) return;
 
   await db.batch([
@@ -246,7 +241,7 @@ export async function ensureDb() {
   }
 
   const countRow = await db.prepare("SELECT EXISTS(SELECT 1 FROM reports) OR EXISTS(SELECT 1 FROM case_counter) AS c").first<{ c: number }>();
-  if (demoSignIn() && (countRow?.c ?? 0) === 0) {
+  if (!testing && demoSignIn() && (countRow?.c ?? 0) === 0) {
     const stmts = SEED_REPORTS.map((r) =>
       db
         .prepare(
@@ -279,7 +274,7 @@ export async function ensureDb() {
   }
 
   const tagCount = await db.prepare("SELECT COUNT(*) as c FROM qr_tags").first<{ c: number }>();
-  if (demoSignIn() && (tagCount?.c ?? 0) === 0) {
+  if (!testing && demoSignIn() && (tagCount?.c ?? 0) === 0) {
     await db.batch([
       db
         .prepare(
@@ -337,5 +332,6 @@ export async function ensureDb() {
     ),
   ]);
 
-  ready = true;
+  if (testing) testReady = true;
+  else ready = true;
 }

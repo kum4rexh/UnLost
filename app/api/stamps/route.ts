@@ -29,19 +29,20 @@ export async function POST(r: Request) {
   const row = await getDb()
     .select({
       claim: { id: claims.id, claimantEmail: claims.claimantEmail, status: claims.status },
-      report: { email: reports.email, title: reports.title, category: reports.category, place: reports.place },
+      report: { kind: reports.kind, email: reports.email, title: reports.title, category: reports.category, place: reports.place },
     })
     .from(claims)
     .innerJoin(reports, eq(reports.id, claims.reportId))
     .where(eq(claims.id, body.claimId ?? ""))
     .get();
-  if (!row || row.claim.claimantEmail !== me) return fail("That handover doesn’t exist.", 404);
+  if (!row || (row.report.kind === "Lost" ? row.report.email : row.claim.claimantEmail) !== me) return fail("That handover doesn’t exist.", 404);
   if (row.claim.status !== "Returned") return fail("Confirm you have the item first.", 409);
+  const finderEmail = row.report.kind === "Lost" ? row.claim.claimantEmail : row.report.email;
   const added = await getDb()
     .insert(stamps)
     .values({
       claimId: row.claim.id,
-      finderEmail: row.report.email,
+      finderEmail,
       title: row.report.title,
       category: row.report.category,
       place: row.report.place,
@@ -51,6 +52,6 @@ export async function POST(r: Request) {
     .onConflictDoNothing()
     .returning({ id: stamps.claimId });
   if (!added.length) return fail("You’ve already sent a stamp for this one.", 409);
-  await notify({ email: row.report.email, kind: "stamp", title: "You got a thank-you stamp", body: `For returning ${row.report.title}. It’s in your album.` });
+  await notify({ email: finderEmail, kind: "stamp", title: "You got a thank-you stamp", body: `For returning ${row.report.title}. It’s in your album.` });
   return json({ ok: true, message: "Stamp sent. Thank you for closing the loop." });
 }

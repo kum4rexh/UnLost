@@ -1188,3 +1188,14 @@ html[data-theme]:not([data-theme="petrol"]) .item-art.is-studio .item-art-tint {
 .first-report > div:first-child {
   box-shadow: 0 28px 64px -26px var(--ink), inset 0 0 0 1px color-mix(in srgb, var(--hero-mid) 32%, rgba(255, 255, 255, 0.08));
 }
+
+.test-picker { padding: 38px 26px 28px; display: grid; gap: 18px; text-align: left; }
+.test-picker p { line-height: 1.5; font-size: 15px; }
+.test-picker > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.test-picker button { display: flex; justify-content: space-between; padding: 16px; border-radius: 14px; background: #10272c; color: #fff; font-weight: 600; }
+.test-picker button:hover, .test-picker button:focus-visible { background: #fc673c; color: #061014; }
+.test-bar { position: fixed; z-index: 9999; bottom: calc(12px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: #10272c; color: white; box-shadow: 0 4px 24px #0004; border: 1px solid #ffffff52; padding: 7px 8px 7px 16px; border-radius: 30px; font-size: 14px; white-space: nowrap; }
+.test-bar strong { color: #ff986d; }
+.test-bar select, .test-bar button { border-radius: 24px; font: inherit; cursor: pointer; background: #f5f2ea; padding: 8px 12px; color: #061014; }
+.test-bar button { color: white; background: #ffffff20; }
+body:has(.test-bar) { padding-bottom: 88px; }

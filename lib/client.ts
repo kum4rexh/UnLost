@@ -10,9 +10,26 @@ export function useLoad(load: () => unknown, key?: unknown) {
   }, [load, key]);
 }
 
+let currentActor: string | undefined;
+export function testActor() {
+  if (typeof window === "undefined") return "";
+  if (currentActor !== undefined) return currentActor;
+  try { currentActor = sessionStorage.getItem("unlost-test") || ""; } catch { currentActor = ""; }
+  return currentActor;
+}
+
+export function apiPath(url: string) {
+  const actor = testActor();
+  if (!actor || !url.startsWith("/api/")) return url;
+  const parsed = new URL(url, location.origin);
+  parsed.searchParams.set("resource", parsed.pathname.slice(5));
+  parsed.searchParams.set("actor", actor);
+  return "/api/admin/sandbox?" + parsed.searchParams;
+}
+
 /** JSON request that throws the server's own message on failure. */
 export async function api<T = { ok: true; message?: string }>(url: string, method = "GET", body?: unknown): Promise<T> {
-  const res = await fetch(url, {
+  const res = await fetch(apiPath(url), {
     method,
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,

@@ -40,21 +40,26 @@ export async function POST(r: Request) {
     return fail(cfg.settings.maintenanceMode ? cfg.settings.maintenanceMessage : "Claims are temporarily paused.", 503);
   }
   const maxAttempts = cfg.settings.maxClaimAttempts || MAX_CLAIM_ATTEMPTS;
-  const body = (await r.json()) as { reportId?: string; answer?: string; lostReportId?: string };
+  const body = (await r.json()) as { reportId?: string; answer?: string; lostReportId?: string; action?: string; pickupPoint?: string };
+  const direct = body.action === "found";
+  const point = direct ? String(body.pickupPoint ?? "").trim().slice(0, 160) : "";
+  if (direct && !point) return fail("Enter a pickup point.");
   const answer = String(body.answer ?? "").trim().slice(0, 500);
-  if (!answer) return fail("Describe the hidden detail.");
+  if (!answer) return fail(direct ? "Describe what you found." : "Describe the hidden detail.");
   const report = await getDb().select(handoverFields).from(reports).where(and(visibleReport(), eq(reports.id, body.reportId ?? ""))).get();
-  if (!report || report.kind !== "Found") return fail("That case can’t be claimed.", 404);
+  if (!report || report.kind !== (direct ? "Lost" : "Found")) return fail("That case can’t be claimed.", 404);
   if (report.email === me) return fail("You reported this one, so you can’t claim it.", 403);
   if (report.status === "Returned") return fail("This item is already back with its owner.", 409);
 
-  const lostId = body.lostReportId || "";
+  const lostId = direct ? "" : body.lostReportId || "";
   const db = getDb();
   // Recheck eligibility in the insert, so two clicks cannot open two claims.
   const inserted = await db.run(sql`
-    INSERT INTO claims (id, report_id, claimant_email, answer, status, pickup_code, code_used, lost_report_id, created)
-    SELECT ${crypto.randomUUID()}, ${report.id}, ${me}, ${answer}, 'Pending', '', 0, ${lostId}, ${Date.now()}
+    INSERT INTO claims (id, report_id, claimant_email, answer, status, pickup_code, code_used, lost_report_id, pickup_point, created)
+    SELECT ${crypto.randomUUID()}, ${report.id}, ${me}, ${answer}, 'Pending', '', 0, ${lostId}, ${point}, ${Date.now()}
     WHERE EXISTS (SELECT 1 FROM reports WHERE id = ${report.id} AND status <> 'Returned')
+      AND (${point} = '' OR NOT EXISTS (SELECT 1 FROM claims WHERE status = 'Approved'
+        AND (report_id = ${report.id} OR lost_report_id = ${report.id})))
       AND (${lostId} = '' OR EXISTS (
         SELECT 1 FROM reports WHERE id = ${lostId} AND email = ${me} AND kind = 'Lost' AND status <> 'Returned'
       ))
@@ -72,8 +77,8 @@ export async function POST(r: Request) {
   await notify({
     email: report.email,
     kind: "claim",
-    title: `New claim on ${report.title}`,
-    body: "Someone described the hidden detail. Read it and decide.",
+    title: direct ? `Someone found your ${report.title}` : `New claim on ${report.title}`,
+    body: direct ? "Review their private message and pickup point." : "Someone described the hidden detail. Read it and decide.",
     reportId: report.id,
   });
   return json({ ok: true });
@@ -89,13 +94,16 @@ export async function PATCH(r: Request) {
   const body = (await r.json().catch(() => ({}))) as { id?: string; action?: string; code?: string; photo?: string };
   const claim = await getDb().select({
     id: claims.id, reportId: claims.reportId, status: claims.status, claimantEmail: claims.claimantEmail,
-    pickupCode: claims.pickupCode, codeUsed: claims.codeUsed, codeChecked: claims.codeChecked, lostReportId: claims.lostReportId,
+    pickupPoint: claims.pickupPoint, pickupCode: claims.pickupCode, codeUsed: claims.codeUsed, codeChecked: claims.codeChecked, lostReportId: claims.lostReportId,
   }).from(claims).where(eq(claims.id, body.id ?? "")).get();
   const report = claim && (await getDb().select(handoverFields).from(reports).where(eq(reports.id, claim.reportId)).get());
   if (!claim || !report) return fail("That claim doesn’t exist.", 404);
   const db = getDb();
-  const finder = report.email === me;
-  const claimant = claim.claimantEmail === me;
+  // The author reviews responses. On lost reports the responder is the finder.
+  const direct = report.kind === "Lost";
+  const finderEmail = direct ? claim.claimantEmail : report.email;
+  const ownerEmail = direct ? report.email : claim.claimantEmail;
+  const point = direct ? claim.pickupPoint : report.deskLocation;
   const open = sql`EXISTS (SELECT 1 FROM reports WHERE id = ${report.id} AND status <> 'Returned')`;
   const linkedOpen = claim.lostReportId
     ? sql`EXISTS (SELECT 1 FROM reports WHERE id = ${claim.lostReportId} AND status <> 'Returned')`
@@ -109,23 +117,24 @@ export async function PATCH(r: Request) {
   const tell = (email: string, kind: "claim" | "pickup", title: string, text: string) =>
     notify({ email, kind, title, body: text, reportId: report.id });
 
-  // ---- finder ----
+  // Review or verify a pickup
   if (["approve", "reject", "request-photo", "check-code"].includes(body.action ?? "")) {
-    if (!finder) return fail("Only the finder can do that.", 403);
+    if (me !== (body.action === "check-code" ? finderEmail : report.email) ||
+        (direct && body.action === "request-photo")) return fail("You can’t do that on this case.", 403);
 
     if (body.action === "check-code") {
       const entered = String(body.code ?? "").trim().toUpperCase();
       if (claim.codeChecked || claim.codeUsed) return fail("Rejected. That code has already been used.", 409);
       if (claim.status !== "Approved") return fail("Approve this claim first.", 409);
       if (entered !== claim.pickupCode) return fail("That code doesn’t match. Don’t hand the item over.");
-      if (!report.deskLocation.trim()) return fail("Save a pickup point first.", 409);
+      if (!point.trim()) return fail("Save a pickup point first.", 409);
       const checked = await change({ codeChecked: 1 }, and(
         eq(claims.codeChecked, 0), eq(claims.codeUsed, 0), eq(claims.pickupCode, entered),
         claim.lostReportId ? sql`NOT EXISTS (SELECT 1 FROM claims
           WHERE lost_report_id = ${claim.lostReportId} AND status = 'Approved' AND code_checked = 1)` : undefined
       ));
       if (!checked) return fail("This code is no longer available.", 409);
-      await tell(claim.claimantEmail, "pickup", "Your code checked out", `Got your ${report.title}? Confirm it to close the case.`);
+      await tell(ownerEmail, "pickup", "Your code checked out", `Got your ${report.title}? Confirm it to close the case.`);
       return json({ ok: true, message: "Code is right. Hand it over, then the owner confirms on their phone." });
     }
 
@@ -137,24 +146,30 @@ export async function PATCH(r: Request) {
     }
     if (body.action === "reject") {
       if (!await change({ status: "Rejected" })) return stale();
-      await tell(claim.claimantEmail, "claim", "Your claim wasn’t approved", `The finder of ${report.title} couldn’t confirm it’s yours.`);
+      if (direct) await tell(finderEmail, "claim", "Response declined", `The owner said this isn’t their ${report.title}.`);
+      else await tell(claim.claimantEmail, "claim", "Your claim wasn’t approved", `The finder of ${report.title} couldn’t confirm it’s yours.`);
       return json({ ok: true, message: "Claim declined." });
     }
-    if (!report.deskLocation.trim()) return fail("Save a pickup point before approving this claim.", 409);
+    if (!point.trim()) return fail("Save a pickup point before approving this claim.", 409);
     // A single approval reserves both the found item and the selected lost report.
     const available = sql`NOT EXISTS (SELECT 1 FROM claims AS other
       WHERE other.status = 'Approved' AND (other.report_id = ${report.id}
-        OR (${claim.lostReportId} <> '' AND other.lost_report_id = ${claim.lostReportId})))`;
+        OR other.lost_report_id = ${report.id}
+        OR (${claim.lostReportId} <> '' AND (other.lost_report_id = ${claim.lostReportId} OR other.report_id = ${claim.lostReportId}))))`;
     if (!await change({ status: "Approved", pickupCode: pickupCode() }, available)) {
       return fail("This claim changed or one of the reports already has a pickup pass.", 409);
     }
     await logEvent(report.id, "A claim was approved");
+    if (direct) {
+      await tell(finderEmail, "pickup", "Pickup accepted", `Check the owner’s code before handing over ${report.title}.`);
+      return json({ ok: true, message: "Your pickup code is ready." });
+    }
     await tell(claim.claimantEmail, "pickup", "It’s yours", `The finder approved your claim on ${report.title}. Your pickup code is ready.`);
     return json({ ok: true, message: "Approved. They can now see the pickup point and their code." });
   }
 
   // ---- claimant ----
-  if (!claimant) return fail("Only the person claiming can do that.", 403);
+  if (me !== ownerEmail || (direct && body.action === "add-photo")) return fail("Only the person claiming can do that.", 403);
   if (body.action === "add-photo") {
     const photo = String(body.photo ?? "");
     if (claim.status !== "NeedsPhoto") return fail("The finder hasn’t asked for a photo.", 409);
@@ -177,7 +192,7 @@ export async function PATCH(r: Request) {
         .where(and(confirmed, inArray(reports.id, linked), ne(reports.status, "Returned"))).returning({ id: reports.id }),
       db.update(claims).set({ status: "Rejected", pickupCode: "", codeUsed: 1 })
         .where(and(confirmed, ne(claims.id, claim.id), inArray(claims.status, ["Pending", "NeedsPhoto", "Approved"]),
-          or(eq(claims.reportId, report.id), claim.lostReportId ? eq(claims.lostReportId, claim.lostReportId) : undefined)))
+          or(inArray(claims.reportId, linked), inArray(claims.lostReportId, linked))))
         .returning({ email: claims.claimantEmail, reportId: claims.reportId }),
       db.update(notifications).set({ read: 1 }).where(and(confirmed, eq(notifications.kind, "match"),
         or(inArray(notifications.forReport, linked), inArray(notifications.reportId, linked)))),
@@ -185,14 +200,14 @@ export async function PATCH(r: Request) {
     if (!completed.length) return stale();
     for (const row of closed) await logEvent(row.id, "Back with its owner");
     for (const w of cancelled) {
-      if (w.reportId === report.id) {
+      if (linked.includes(w.reportId)) {
         await tell(w.email, "claim", "This item went to its owner", `${report.title} has been returned to someone else.`);
       } else {
         const other = await db.select({ email: reports.email }).from(reports).where(eq(reports.id, w.reportId)).get();
         if (other) await notify({ email: other.email, kind: "claim", title: "Claim closed", body: "The student recovered their item elsewhere.", reportId: w.reportId });
       }
     }
-    await tell(report.email, "pickup", "Handover complete", `The owner has their ${report.title}. Thank you.`);
+    await tell(finderEmail, "pickup", "Handover complete", `The owner has their ${report.title}. Thank you.`);
     return json({ ok: true, message: "Case closed. Your code can’t be used again." });
   }
   return fail("Unknown action.");

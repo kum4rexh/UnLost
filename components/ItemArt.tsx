@@ -12,8 +12,8 @@ const STUDIO_PHOTOS: Record<string, string> = {
 /** Their own photo, or the studio picture for that kind of item. */
 export const artSrc = (category: string, photo?: string) => photo || STUDIO_PHOTOS[category]?.replace(".jpg", ".webp") || "";
 
-export function ItemArt({ category, photo, priority, full }: {
-  category: string; photo?: string; priority?: boolean; full?: boolean;
+export function ItemArt({ category, photo, title, priority, full }: {
+  category: string; title?: string; photo?: string; priority?: boolean; full?: boolean;
 }) {
   const isStudio = !photo;
   const src = full ? photo || STUDIO_PHOTOS[category] : artSrc(category, photo);
@@ -22,7 +22,7 @@ export function ItemArt({ category, photo, priority, full }: {
     <div className={`item-art w-full h-full relative overflow-hidden ${isStudio ? "is-studio" : ""}`}>
       {src ? <Image unoptimized width={640} height={800}
         src={src}
-        alt={category}
+        alt={title || category}
         className="item-art-img w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.06]"
         loading={priority || full ? "eager" : "lazy"}
         fetchPriority={priority || full ? "high" : "auto"}

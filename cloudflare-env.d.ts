@@ -1,5 +1,6 @@
 declare namespace Cloudflare {
   interface Env {
+    TEST_DB?: D1Database;
     DB?: D1Database;
     BUCKET?: R2Bucket;
     /** Optional. Set both to also email alerts through Resend. */

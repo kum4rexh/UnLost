@@ -40,6 +40,7 @@ export const claims = sqliteTable("claims", {
   pickupCode: text("pickup_code").notNull(), // claimant only
   codeUsed: integer("code_used").notNull(), // 1 once the owner confirms receipt
   codeChecked: integer("code_checked").notNull().default(0), // 1 once the finder has checked it
+  pickupPoint: text("pickup_point").notNull().default(""),
   lostReportId: text("lost_report_id").notNull().default(""),
   evidence: text("evidence").notNull().default(""), // older photo, finder only
   created: integer("created").notNull(),

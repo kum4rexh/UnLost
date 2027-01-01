@@ -13,6 +13,7 @@ import { HeroDeck } from "../components/HeroDeck";
 import { HoloCard } from "../components/HoloCard";
 import { Icon, Mark } from "../components/Icons";
 import { ItemArt } from "../components/ItemArt";
+import { StampsDemo } from "../components/Stamps";
 import { Retrace } from "../components/Retrace";
 import { Torch } from "../components/Torch";
 import { ReportForm, type ReportStart } from "../components/ReportForm";
@@ -135,7 +136,7 @@ export default function UnLostPage() {
   useEffect(() => {
     if (!booted) return;
     const hash = window.location.hash.slice(1);
-    if (!["retrace", "story", "features", "tags", "torch"].includes(hash)) return;
+    if (!["retrace", "story", "stamps", "features", "tags", "torch"].includes(hash)) return;
     const target = document.getElementById(hash);
     if (target) target.scrollIntoView({ behavior: "instant" });
   }, [booted]);
@@ -330,6 +331,8 @@ export default function UnLostPage() {
           </section>
         )}
 
+        <StampsDemo />
+
         {s.showFeaturesSection && (
           <section id="features" aria-label="What you can do">
             <div className="shell">
@@ -377,7 +380,6 @@ export default function UnLostPage() {
           id={openCase}
           onClose={() => setOpenCase("")}
           onChanged={() => void reload()}
-          onFoundIt={(category) => { setOpenCase(""); startReport({ kind: "Found", category }); }}
         />
       )}
       {report && (

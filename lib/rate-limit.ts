@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { database } from "./test-context";
 
 /** Best-effort client IP for unauthenticated route limiting. */
 export function clientIp(r: Request): string {
@@ -14,7 +14,7 @@ export function clientIp(r: Request): string {
  * Fails open only if D1 is somehow unavailable so legitimate campus users aren't locked out.
  */
 export async function checkRateLimit(key: string, limit: number, windowMs: number): Promise<boolean> {
-  const db = env.DB;
+  const db = database();
   if (!db) return true;
   const now = Date.now();
   const bucketStart = Math.floor(now / windowMs) * windowMs;

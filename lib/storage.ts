@@ -1,3 +1,4 @@
+import { testContext } from "./test-context";
 import { env } from "cloudflare:workers";
 
 const R2_PREFIX = "r2:";
@@ -16,7 +17,7 @@ function dataUrlToBytes(dataUrl: string): Uint8Array<ArrayBuffer> {
  */
 export async function savePhoto(kind: "reports" | "evidence", id: string, dataUrl: string): Promise<string> {
   if (!dataUrl) return "";
-  const bucket = env.BUCKET;
+  const bucket = testContext.getStore() ? undefined : env.BUCKET;
   if (!bucket) return dataUrl;
   const key = `${kind}/${id}.jpg`;
   const bytes = dataUrlToBytes(dataUrl);
@@ -28,7 +29,7 @@ export async function savePhoto(kind: "reports" | "evidence", id: string, dataUr
 export async function readPhotoResponse(stored: string, cacheControl: string): Promise<Response> {
   if (!stored) return new Response(null, { status: 404 });
   if (stored.startsWith(R2_PREFIX)) {
-    const bucket = env.BUCKET;
+    const bucket = testContext.getStore() ? undefined : env.BUCKET;
     if (!bucket) return new Response(null, { status: 404 });
     const obj = await bucket.get(stored.slice(R2_PREFIX.length));
     if (!obj) return new Response(null, { status: 404 });
@@ -44,7 +45,7 @@ export async function readPhotoResponse(stored: string, cacheControl: string): P
 /** Best-effort deletion of an R2 object when a report or claim is removed. */
 export async function deletePhoto(stored: string): Promise<void> {
   if (!stored || !stored.startsWith(R2_PREFIX)) return;
-  const bucket = env.BUCKET;
+  const bucket = testContext.getStore() ? undefined : env.BUCKET;
   if (!bucket) return;
   await bucket.delete(stored.slice(R2_PREFIX.length)).catch(() => null);
 }

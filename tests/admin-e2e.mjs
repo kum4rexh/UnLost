@@ -36,6 +36,37 @@ export async function checkAdmin(port) {
 
   // 3. Admin account #1 (bcs_2026052@iiitm.ac.in)
   const adminCookie = await signInDemo("bcs_2026052@iiitm.ac.in");
+  const testPath = "/api/admin/sandbox?actor=a&resource=auth";
+  assert.equal((await req(testPath)).status,401);
+  assert.equal((await req(testPath,{},studentCookie)).status,403);
+  async function simulate(actor, resource, body, method = body ? "POST" : "GET", expected = 200) {
+    const result = await req(`/api/admin/sandbox?actor=${actor}&resource=${resource}`, {method, body:JSON.stringify(body)},adminCookie);
+    assert.equal(result.status,expected,result.text.slice(0,250));
+    return result.json;
+  }
+  await simulate("a","start",{});
+  await simulate("unknown","auth",undefined,"GET",400);
+  await simulate("a","admin",{},"POST",404);
+  assert.equal((await simulate("a","auth")).email,"asha@test.invalid");
+  const loss = await simulate("a","items",{kind:"Lost",category:"earbuds",title:"Test earbuds",zones:["library"],date:"2026-12-31",timeApprox:"03:10 PM"});
+  const detail = "items&id="+loss.id;
+  assert.equal((await req("/api/items?id="+loss.id,{},adminCookie)).status,404);
+  await simulate("b","claims",{action:"found",reportId:loss.id,answer:"Blue case",pickupPoint:"Library"});
+  assert.equal((await simulate("c",detail)).claims.length,0);
+  assert.equal((await simulate("b","items&mine=1")).reports.length,0);
+  assert.ok((await simulate("a","inbox")).some(n=>n.reportId===loss.id));
+  const {id} = (await simulate("a",detail)).claims[0];
+  await simulate("a","claims",{id,action:"approve"},"PATCH");
+  const code = (await simulate("a",detail)).claims[0].pickupCode;
+  assert.ok(code);
+  assert.equal((await simulate("b",detail)).claims[0].pickupCode,undefined);
+  await simulate("b","claims",{id,action:"check-code",code},"PATCH");
+  await simulate("a","claims",{id,action:"confirm"},"PATCH");
+  assert.equal((await simulate("b",detail)).item.status,"Returned");
+  await simulate("a","stamps",{claimId:id,note:"Thanks"});
+  assert.equal((await simulate("b","stamps")).length,1);
+  assert.equal((await req("/api/auth",{},adminCookie)).json.team,true);
+  console.log("PASS isolated admin accounts, access checks, private handover and stamp");
   const overview = await req("/api/admin", {}, adminCookie);
   assert.equal(overview.status, 200, `Admin GET failed: ${overview.text}`);
   assert.equal(overview.json.me, "bcs_2026052@iiitm.ac.in");

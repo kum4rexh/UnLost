@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 export async function checkRecovery(port) {
   const base = `http://127.0.0.1:${port}/api/`;
   const photo = "data:image/jpeg;base64," + readFileSync("public/items/earbuds.jpg").toString("base64");
-  const imageVec = readFileSync("lib/ensure-db.ts", "utf8").match(/"earbuds": "([^"]+)"/)[1];
+  const imageVec = readFileSync("lib/studio-vectors.ts", "utf8").match(/"earbuds": "([^"]+)"/)[1];
   const client = () => {
     let cookie = "";
     return async (path, body, method = body ? "POST" : "GET", expected = 200) => {
@@ -188,6 +188,30 @@ export async function checkRecovery(port) {
     assert.ok(results.some(item => item.id === report.id && item.zones.includes(zone)), zone);
   }
   console.log("PASS reporting and filtering in all seven new zones");
+  const original = await owner("items",{...lost,title:"Direct recovery"});
+  const count = (await mine(finder)).reports.length;
+  const reply = {action:"found",reportId:original.id,answer:"In a teal case",pickupPoint:"Library counter"};
+  await finder("claims",reply);
+  await finder("claims",reply,"POST",409);
+  assert.equal((await mine(finder)).reports.length,count);
+  assert.equal((await detail(guest,original)).claims.length,0);
+  const offer = (await detail(owner,original)).claims[0];
+  assert.equal(offer.deskLocation,reply.pickupPoint);
+  const update = (user,action,status=200,code) => user("claims",{id:offer.id,action,code},"PATCH",status);
+  await update(finder,"approve",403);
+  await update(owner,"approve");
+  const pin = (await detail(owner,original)).claims[0].pickupCode;
+  assert.ok(pin);
+  assert.equal((await detail(finder,original)).claims[0].pickupCode,undefined);
+  await update(owner,"check-code",403,pin);
+  await update(owner,"confirm",409);
+  await update(finder,"check-code",200,pin);
+  await update(finder,"confirm",403);
+  await update(owner,"confirm");
+  assert.equal((await detail(finder,original)).item.status,"Returned");
+  await owner("stamps",{claimId:offer.id,note:"Direct thanks"});
+  assert.ok((await finder("stamps")).some(x => x.note === "Direct thanks"));
+  console.log("PASS private finder response, no duplicate listing, pickup and stamp");
   await owner("auth",{action:"signout"});
   assert.equal((await owner("auth")).email,"");
   console.log("PASS QR creation, scans, cooldown, revocation, survey, pilot, stale results and logout");

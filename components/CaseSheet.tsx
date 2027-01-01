@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useCallback, useState } from "react";
 import { MAX_CLAIM_ATTEMPTS, type CaseDetail, type ClaimView } from "../lib/campus";
-import { ago, api, messageOf, useLoad } from "../lib/client";
+import { ago, api, apiPath, messageOf, useLoad } from "../lib/client";
 import { useApp } from "./app-context";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icons";
@@ -19,11 +19,10 @@ const STATUS: Record<string, string> = {
   Returned: "Returned",
 };
 
-export function CaseSheet({ id, onClose, onChanged, onFoundIt }: {
+export function CaseSheet({ id, onClose, onChanged }: {
   id: string;
   onClose: () => void;
   onChanged: () => void;
-  onFoundIt: (category: string) => void;
 }) {
   const { email, notes, withUser, toast } = useApp();
   const [data, setData] = useState<CaseDetail | null>(null);
@@ -71,7 +70,7 @@ export function CaseSheet({ id, onClose, onChanged, onFoundIt }: {
       <div className="case">
         <div className="case-side">
           <div className="case-photo">
-            <ItemArt category={item.category} photo={item.photo} full />
+            <ItemArt title={item.title} category={item.category} photo={item.photo} full />
             {closed && <span className="stamp">Returned</span>}
           </div>
           {!item.photo && <p className="hint">Illustration, not a photo of this item</p>}
@@ -101,16 +100,12 @@ export function CaseSheet({ id, onClose, onChanged, onFoundIt }: {
               onSend={(answer, lostReportId) => withUser(() => void act("/api/claims", "POST", { reportId: item.id, answer, lostReportId }, "Sent privately to the finder"))}
             />
           )}
-          {!item.mine && live && <MyClaim claim={live} title={item.title} act={act} />}
+          {!item.mine && item.kind === "Found" && live && <MyClaim claim={live} title={item.title} act={act} />}
 
-          {!item.mine && item.kind === "Lost" && !closed && (
-            <div className="panel">
-              <p>Seen this? Report it as found and we’ll tell the owner.</p>
-              <button className="pill spark" onClick={() => onFoundIt(item.category)}>I found this <span className="ar" /></button>
-            </div>
-          )}
-          {item.mine && item.kind === "Lost" && !closed && (
-            <div className="panel"><p>We’re watching every new report. You’ll get an alert as soon as something looks like yours.</p></div>
+          {item.kind === "Lost" && (
+            item.mine ? <LostResponses data={data} act={act} /> :
+            email ? <FindForm key={item.id} data={data} live={live} act={act} /> :
+            !closed && <button className="pill spark" onClick={() => withUser(() => {})}>Sign in to report a find</button>
           )}
 
           <div className="case-actions">
@@ -181,6 +176,73 @@ function ClaimForm({ lost, practice, declined, onSend }: {
         {practice ? "Preview my answer" : "Send to the finder"}
       </button>
       <p className="fine"><Icon name="lock" /> {practice ? "No claim will be sent." : "Only the finder reads your answer."}</p>
+    </form>
+  );
+}
+
+function LostResponses({ data: { item, claims }, act }: { data: CaseDetail; act: Act }) {
+  const accepted = claims.find(c => c.status === "Approved" || c.status === "Returned");
+  if (accepted) return <MyClaim claim={accepted} title={item.title} act={act} />;
+  if (item.status === "Returned") return null;
+  const pending = claims.filter(c => c.status === "Pending");
+  if (!pending.length) return <p className="hint">We’ll alert you when someone responds or a new report matches.</p>;
+  return pending.map(c => (
+    <article className="panel form" key={c.id}>
+      <h3>Someone found a possible match</h3>
+      <p>{c.who}</p>
+      <p className="quote">{c.answer}</p>
+      <p>Pickup at <strong>{c.deskLocation}</strong></p>
+      <div className="case-actions">
+        <button className="pill spark small" onClick={() => void act("/api/claims", "PATCH", {id:c.id, action:"approve"})}>Accept and get code</button>
+        <button className="pill ghost small" onClick={() => void act("/api/claims", "PATCH", {id:c.id, action:"reject"})}>Not mine</button>
+      </div>
+    </article>
+  ));
+}
+
+function FindForm({ data: { item, claims }, live, act }: { data: CaseDetail; live?: ClaimView; act: Act }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (item.status === "Returned") return live ? <p>Returned to the owner. Thank you!</p> : null;
+  if (live) return (
+    <div className="panel form">
+      <h3>{live.status === "Pending" ? "Sent privately to the owner" : "Pickup accepted"}</h3>
+      <p className="quote">{live.answer}</p>
+      <p>Pickup at <strong>{live.deskLocation}</strong></p>
+      {live.status === "Pending" ? <p>Wait for the owner to accept before handing it over.</p> :
+        live.codeChecked ? <p>Code verified. Hand it over and ask the owner to confirm receipt.</p> :
+        <form className="inline" onSubmit={e => {
+          e.preventDefault();
+          const code = new FormData(e.currentTarget).get("code");
+          void act("/api/claims", "PATCH", { id: live.id, action: "check-code", code });
+        }}>
+          <label className="field">Owner’s pickup code<input name="code" className="code-input" required maxLength={7} autoComplete="off" autoCapitalize="characters" /></label>
+          <button className="pill spark small">Check code</button>
+        </form>}
+    </div>
+  );
+  if (!open) return <div className="panel">
+    {claims.length > 0 && <p>The owner declined your previous response.</p>}
+    {claims.length < MAX_CLAIM_ATTEMPTS && <button className="pill spark" onClick={() => setOpen(true)}>I found it <span className="ar" /></button>}
+  </div>;
+  return (
+    <form className="panel form" onSubmit={async e => {
+      e.preventDefault();
+      const fields = new FormData(e.currentTarget);
+      setBusy(true);
+      await act("/api/claims", "POST", {
+        action: "found", reportId: item.id, answer: fields.get("answer"), pickupPoint: fields.get("pickupPoint"),
+      }, "Sent privately to the owner");
+      setBusy(false);
+    }}>
+      <h3>Tell the owner</h3>
+      <p>The owner will receive your message, email and pickup point. This won’t create a public listing.</p>
+      <label className="field">What did you find?<textarea name="answer" required maxLength={500} placeholder="Describe the item and where you found it" /></label>
+      <label className="field">Pickup point<input name="pickupPoint" required maxLength={160} placeholder="Library reception, 3–5 pm" /></label>
+      <div className="case-actions">
+        <button className="pill spark" disabled={busy}>{busy ? "Sending…" : "Send to owner"}</button>
+        <button type="button" className="pill ghost" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
+      </div>
     </form>
   );
 }
@@ -274,7 +336,7 @@ function Finder({ data, act }: { data: CaseDetail; act: Act }) {
               {c.mentions?.length ? `Mentions ${c.mentions.join(", ")} from your hidden detail` : "Doesn’t use any word from your hidden detail"}
             </p>
           )}
-          {c.hasEvidence && <Image unoptimized width={220} height={220} className="evidence" src={`/api/claims?evidence=${c.id}`} alt="Older photo sent by the claimant" />}
+          {c.hasEvidence && <Image unoptimized width={220} height={220} className="evidence" src={apiPath(`/api/claims?evidence=${c.id}`)} alt="Older photo sent by the claimant" />}
           {["Pending", "NeedsPhoto"].includes(c.status) && !closed && (
             <div className="row">
               <button className="pill spark small" disabled={!pickupSaved || hasPass} onClick={() => void decide(c, "approve")}>Approve</button>

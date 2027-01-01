@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { photoCategory, titleCategory } from "../lib/detect-category";
+import { useRef, useState } from "react";
 import { api, embedPhoto, embedText, messageOf } from "../lib/client";
 import { useApp } from "./app-context";
 import { Dialog } from "./Dialog";
@@ -24,7 +25,10 @@ export function ReportForm({ start, onClose, onDone }: {
   const categories = config.categories.filter((c) => c.enabled);
   const zonesList = config.zones.filter((z) => z.enabled);
   const [kind, setKind] = useState(start.kind);
-  const [category, setCategory] = useState(start.category ?? categories[0]?.id ?? "calculator");
+  const [manual, setManual] = useState(start.category ?? "");
+  const [suggestion, setSuggestion] = useState("");
+  const [detecting, setDetecting] = useState(false);
+  const vector = useRef<Promise<string> | null>(null);
   const [title, setTitle] = useState("");
   const [details, setDetails] = useState("");
   const [zones, setZones] = useState<string[]>([]);
@@ -38,10 +42,25 @@ export function ReportForm({ start, onClose, onDone }: {
   const [error, setError] = useState("");
   const found = kind === "Found";
 
+  const category = manual || suggestion || titleCategory(title, categories);
+  function updatePhoto(src: string) {
+    setPhoto(src);
+    setSuggestion("");
+    setDetecting(!!src);
+    const task = src ? orEmpty(embedPhoto(src)) : null;
+    vector.current = task;
+    if (!task) return;
+    void orEmpty(task.then(encoded => photoCategory(encoded, categories))).then(result => {
+      if (vector.current !== task) return;
+      setSuggestion(result);
+      setDetecting(false);
+    });
+  }
+
   function switchKind(next: ReportStart["kind"]) {
     if (next === kind || busy) return;
     // PhotoField remounts on a type change. Clear the submission data as well.
-    setPhoto("");
+    updatePhoto("");
     setClue("");
     setDesk("");
     setError("");
@@ -57,7 +76,7 @@ export function ReportForm({ start, onClose, onDone }: {
     try {
       const [textVec, imageVec] = await Promise.all([
         orEmpty(embedText(`${title}. ${details}`)),
-        photo ? orEmpty(embedPhoto(photo)) : "",
+        vector.current ?? "",
       ]);
       setBusy("Checking for matches…");
       const [h, m] = time.split(":").map(Number);
@@ -88,17 +107,24 @@ export function ReportForm({ start, onClose, onDone }: {
           label={found ? "Add a front photo" : "Add an old photo, if you have one"}
           hint={found ? "Keep the detail only the owner would know out of the picture." : "No photo is fine. We compare your words with finders’ photos."}
           required={found}
-          onChange={setPhoto}
+          onChange={updatePhoto}
         />
 
         <label className="field">{found ? "What does it look like?" : "What did you lose?"}
           <input required maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={found ? "Black device" : "Scientific calculator"} />
         </label>
         <label className="field">Type
-          <select value={category} onChange={(e) => setCategory(e.target.value)}>
+          <select required disabled={!!busy} value={category} onChange={(e) => setManual(e.target.value)}>
+            <option value="">Choose a category</option>
             {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
         </label>
+        {!manual && (photo || category) && <p className="hint" role="status">
+          {detecting ? "Checking the photo… You can also choose a type." :
+            suggestion ? "Suggested from the photo. Change the type if needed." :
+            category ? "Suggested from your description. Change it if needed." :
+            "Couldn’t identify this item. Please choose a type."}
+        </p>}
 
         <fieldset className="field">
           <legend>{found ? "Where was it?" : "Where might it be? Pick every place you went."}</legend>

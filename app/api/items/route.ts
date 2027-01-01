@@ -51,7 +51,7 @@ export async function GET(r: Request) {
       reports: mine.map((x) => ({ ...publicItem(x, me), waiting: waitingById.get(x.id) ?? 0 })),
       claims: Array.from(latest.values(), ({ report, status }) => ({
         ...publicItem(report, me),
-        claim: status === "Approved" && !report.deskLocation.trim() ? "AwaitingLocation" : status,
+        claim: status === "Approved" && report.kind === "Found" && !report.deskLocation.trim() ? "AwaitingLocation" : status,
       })),
     });
   }
@@ -64,7 +64,7 @@ export async function GET(r: Request) {
   const all = me
     ? await getDb().select({
         id: claims.id, status: claims.status, claimantEmail: claims.claimantEmail, answer: claims.answer,
-        created: claims.created, codeChecked: claims.codeChecked, pickupCode: claims.pickupCode,
+        created: claims.created, codeChecked: claims.codeChecked, pickupPoint: claims.pickupPoint, pickupCode: claims.pickupCode,
         hasEvidence: sql<number>`${claims.evidence} <> ''`,
       }).from(claims).where(and(eq(claims.reportId, row.id), isFinder ? undefined : eq(claims.claimantEmail, me)))
         .orderBy(desc(claims.created))
@@ -72,7 +72,7 @@ export async function GET(r: Request) {
   const names = isFinder && all.length
     ? await getDb().select().from(users).where(inArray(users.email, all.map((c) => c.claimantEmail)))
     : [];
-  const returned = all.filter((c) => c.claimantEmail === me && c.status === "Returned").map((c) => c.id);
+  const returned = all.filter((c) => (row.kind === "Lost" ? isFinder : c.claimantEmail === me) && c.status === "Returned").map((c) => c.id);
   const thanked = returned.length ? await getDb().select({ id: stamps.claimId }).from(stamps).where(inArray(stamps.claimId, returned)) : [];
   const clueWords = tokenize(row.hiddenClue).filter((w) => w.length > 2);
 
@@ -86,6 +86,11 @@ export async function GET(r: Request) {
         created: c.created,
         codeChecked: c.codeChecked === 1,
         hasEvidence: Boolean(c.hasEvidence),
+      };
+      if (row.kind === "Lost") return {
+        ...base, deskLocation: c.pickupPoint, who: isFinder ? c.claimantEmail : undefined,
+        pickupCode: isFinder && c.status === "Approved" && !c.codeChecked ? c.pickupCode : undefined,
+        thanked: thanked.some((t) => t.id === c.id),
       };
       if (isFinder) {
         const said = new Set(tokenize(c.answer));

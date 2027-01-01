@@ -1,3 +1,4 @@
+import { testContext } from "./test-context";
 import { env, waitUntil } from "cloudflare:workers";
 import { and, desc, eq, gt, ne, or, sql } from "drizzle-orm";
 import { getDb } from "../db";
@@ -67,6 +68,8 @@ export function pickupCode() {
 
 /** Verified institute email behind this request, or "" when signed out. */
 export async function viewer(r: Request): Promise<string> {
+  const test = testContext.getStore();
+  if (test) return test.email;
   const token = new RegExp(`(?:^|;\\s*)${COOKIE}=([a-f0-9]{64})`).exec(r.headers.get("cookie") ?? "")?.[1];
   if (!token) return "";
   const row = await getDb()
@@ -89,6 +92,7 @@ export async function sendMail(to: string, subject: string, text: string): Promi
 
 /** Fire-and-forget mail + Web Push helper so user requests never wait on external push/email latency. */
 function queueAlerts(jobs: { email: string; title: string; body: string; reportId?: string }[]) {
+  if (testContext.getStore()) return;
   if ((!canMail() && !canPush()) || !jobs.length) return;
   const tasks: Promise<unknown>[] = [];
   if (canMail()) {
@@ -149,7 +153,9 @@ export function publicItem(r: Card, me: string, match?: { reasons: string[]; byP
     timeApprox: r.timeApprox,
     details: r.details,
     route: r.route,
-    photo: r.hasPhoto ? `/api/items?photo=${r.id}` : "",
+    photo: r.hasPhoto ? (testContext.getStore()
+      ? `/api/admin/sandbox?actor=${testContext.getStore()?.id}&resource=items&photo=${r.id}`
+      : `/api/items?photo=${r.id}`) : "",
     status: r.status,
     mine: me !== "" && r.email === me,
     reasons: match?.reasons ?? [],

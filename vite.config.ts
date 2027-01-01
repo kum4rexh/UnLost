@@ -10,6 +10,7 @@ const localBindingConfig = {
   main: "./worker/index.ts",
   ...(existsSync("wrangler.jsonc") ? {} : { compatibility_flags: ["nodejs_compat"] }),
   d1_databases: [
+    { binding: "TEST_DB", database_name: "unlost-local-test", database_id: "00000000-0000-4000-8000-000000000001" },
     {
       binding: "DB",
       database_name: "unlost-local-db",

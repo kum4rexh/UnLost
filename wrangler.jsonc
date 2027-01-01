@@ -6,6 +6,11 @@
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [
     {
+      "binding": "TEST_DB",
+      "database_name": "unlost-admin-sandbox",
+      "database_id": "f6cefd37-842e-45b6-982a-f15e4ece591c"
+    },
+    {
       "binding": "DB",
       "database_name": "campusfix-db",
       "database_id": "ff56c7de-a1fa-4f9a-b16d-057a999314d3"

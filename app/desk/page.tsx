@@ -9,12 +9,16 @@ import { HoloCard } from "../../components/HoloCard";
 import { useRouter } from "next/navigation";
 import { StampAlbum } from "../../components/Stamps";
 import type { CampusItem, StampView } from "../../lib/campus";
-import { ago, api, useLoad } from "../../lib/client";
+import { ago, api, testActor, useLoad } from "../../lib/client";
 
 interface Mine {
   reports: (CampusItem & { waiting: number })[];
   claims: (CampusItem & { claim: string })[];
 }
+
+const FIND: Record<string, string> = {
+  Pending: "Waiting for the owner", Approved: "Check the owner’s code", Rejected: "Response declined", Returned: "Returned to owner",
+};
 
 const CLAIM: Record<string, string> = {
   Pending: "With the finder", NeedsPhoto: "Needs an older photo", Approved: "Ready to collect", AwaitingLocation: "Waiting for pickup point", Rejected: "Not approved", Returned: "Back with you",
@@ -30,7 +34,7 @@ export default function DeskPage() {
   const newest = notes[0]?.id;
 
   const readPermission = useCallback(async () => {
-    if (!("Notification" in window)) return;
+    if (testActor() || !("Notification" in window)) return;
     const permission = Notification.permission;
     if (permission === "granted" && "serviceWorker" in navigator && "PushManager" in window) {
       const registration = await navigator.serviceWorker.getRegistration("/sw.js").catch(() => undefined);
@@ -125,10 +129,10 @@ export default function DeskPage() {
               </section>
               <div>
                 {mine && mine.claims.length > 0 && (
-                  <section aria-label="My claims">
-                    <h2>Claims</h2>
+                  <section aria-label="My claims and finds">
+                    <h2>Claims and finds</h2>
                     <div className="cases">
-                      {mine.claims.map((c) => <div key={c.id}><HoloCard item={c} onClick={() => setOpen(c.id)} /><p className={`under ${c.claim === "Approved" || c.claim === "NeedsPhoto" ? "hot" : ""}`}>{CLAIM[c.claim]}</p></div>)}
+                      {mine.claims.map((c) => <div key={c.id}><HoloCard item={c} onClick={() => setOpen(c.id)} /><p className={`under ${c.claim === "Approved" || c.claim === "NeedsPhoto" ? "hot" : ""}`}>{(c.kind === "Lost" ? FIND : CLAIM)[c.claim]}</p></div>)}
                     </div>
                   </section>
                 )}
@@ -136,7 +140,7 @@ export default function DeskPage() {
                   <h2>Reports</h2>
                   {mine && mine.reports.length === 0 && <p className="hint">You haven’t reported anything yet.</p>}
                   <div className="cases">
-                    {mine?.reports.map((r) => <div key={r.id}><HoloCard item={r} onClick={() => setOpen(r.id)} />{r.waiting > 0 && <p className="under hot">{r.waiting} {r.waiting === 1 ? "claim" : "claims"} to read</p>}</div>)}
+                    {mine?.reports.map((r) => <div key={r.id}><HoloCard item={r} onClick={() => setOpen(r.id)} />{r.waiting > 0 && <p className="under hot">{r.waiting} {r.waiting === 1 ? "response" : "responses"} to read</p>}</div>)}
                   </div>
                 </section>
               </div>
@@ -148,7 +152,7 @@ export default function DeskPage() {
           </>
         )}
       </main>
-      {open && <CaseSheet id={open} onClose={() => setOpen("")} onChanged={() => void load()} onFoundIt={() => router.push("/?report=1")} />}
+      {open && <CaseSheet id={open} onClose={() => setOpen("")} onChanged={() => void load()} />}
     </>
   );
 }

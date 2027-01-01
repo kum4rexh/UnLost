@@ -3,7 +3,8 @@
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DEMO_ACCOUNTS, INSTITUTE_EMAIL, type Note } from "../lib/campus";
-import { api, messageOf } from "../lib/client";
+import { TestBar, exitTest } from "./TestMode";
+import { api, messageOf, testActor, useLoad } from "../lib/client";
 import { DEFAULT_PUBLIC_CONFIG, getSiteTheme, type PublicAppConfig } from "../lib/config-shared";
 import { firebaseConfig, firebaseReady } from "../lib/firebase-config";
 import { Ctx, type AppState, type Session } from "./app-context";
@@ -60,6 +61,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       resolvedEmail = s.email;
       setSession(s);
       if (c) setConfig(c);
+    } catch (error) {
+      if (!testActor()) throw error;
+      setMessage("Test session unavailable. Exit test mode and sign in as admin.");
     } finally {
       setReady(true);
       if (waitingAuth.current) {
@@ -80,7 +84,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const announce = useCallback((fresh: Note[]) => {
     if (!fresh.length) return;
     setMessage(fresh[0].title);
-    if ("Notification" in window && Notification.permission === "granted" && document.hidden) {
+    if (!testActor() && "Notification" in window && Notification.permission === "granted" && document.hidden) {
       try {
         new Notification(fresh[0].title, { body: fresh[0].body, icon: "/favicon.svg" });
       } catch {
@@ -122,7 +126,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     announce(fresh);
   }, [announce]);
 
-  useEffect(() => { void loadSession(); }, [loadSession]);
+  useEffect(() => {
+    const restore = (e: PageTransitionEvent) => { if (e.persisted && (sessionStorage.getItem("unlost-test") || "") !== testActor()) window.location.reload(); };
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, []);
+  useLoad(loadSession);
 
   // Complete a redirect-based Google sign-in if the browser returned from one.
   useEffect(() => {
@@ -244,6 +253,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setSignIn(true);
     },
     signOut: async () => {
+      if (testActor()) return exitTest();
       // Remove this browser's push subscription so shared laptops never leak alerts to the next student
       try {
         if ("serviceWorker" in navigator) {
@@ -282,6 +292,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider value={value}>
+      <TestBar />
       {showMaintenance ? (
         <MaintenanceScreen
           siteName={config.settings.siteName}
