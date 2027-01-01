@@ -696,7 +696,8 @@ html:has(dialog[open]) { overflow: hidden; }
   transform: rotate(-2deg);
   animation: polaroidDrop 0.68s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
 }
-.case-photo { position: relative; aspect-ratio: 4 / 4.2; border-radius: 2px; overflow: hidden; background: var(--ink); }
+.case-photo { position: relative; aspect-ratio: 4 / 5; border-radius: 2px; overflow: hidden; background: var(--ink); }
+.case-photo .item-art.is-studio .item-art-img { object-fit: contain; object-position: center; }
 .crop { position: absolute; width: 14px; height: 14px; pointer-events: none; z-index: 2; border-color: var(--hot-hi); border-style: solid; border-width: 0; }
 .crop.tl { left: 8px; top: 8px; border-top-width: 2px; border-left-width: 2px; }
 .crop.tr { right: 8px; top: 8px; border-top-width: 2px; border-right-width: 2px; }
@@ -922,8 +923,8 @@ summary.ct-row:hover { background: rgba(239, 236, 228, 0.05); }
   }
   .links { display: none; }
   .case, .desk, .results, .survey { grid-template-columns: minmax(0, 1fr); }
-  .case-photo { aspect-ratio: 5 / 4; }
-  .case-photo img { object-position: 50% 40%; }
+  .case-photo { aspect-ratio: 4 / 5; max-height: 360px; }
+  .case-photo img { object-position: 50% 50%; }
   .case-side .trail { display: none; }
   .page { padding-top: calc(88px + env(safe-area-inset-top)); }
   .idx { display: grid; }

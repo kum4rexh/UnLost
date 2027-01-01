@@ -55,23 +55,37 @@ export async function GET(r: Request) {
   }
 
   const key = params.get("id") ?? "";
-  const row = await getDb().select({ ...cardFields, deskLocation: reports.deskLocation, hiddenClue: reports.hiddenClue })
+  const db = getDb();
+  const row = await db.select({ ...cardFields, deskLocation: reports.deskLocation, hiddenClue: reports.hiddenClue })
     .from(reports).where(and(visibleReport(), or(eq(reports.id, key), eq(reports.caseCode, key)))).get();
   if (!row) return fail("That case doesn’t exist.", 404);
   const isFinder = me !== "" && row.email === me;
-  const all = me
-    ? await getDb().select({
-        id: claims.id, status: claims.status, claimantEmail: claims.claimantEmail, answer: claims.answer,
-        created: claims.created, codeChecked: claims.codeChecked, pickupPoint: claims.pickupPoint, pickupCode: claims.pickupCode,
-        hasEvidence: sql<number>`${claims.evidence} <> ''`,
-      }).from(claims).where(and(eq(claims.reportId, row.id), isFinder ? undefined : eq(claims.claimantEmail, me)))
-        .orderBy(desc(claims.created))
-    : [];
-  const names = isFinder && all.length
-    ? await getDb().select().from(users).where(inArray(users.email, all.map((c) => c.claimantEmail)))
-    : [];
+  const [all, trail, myLost] = await Promise.all([
+    me
+      ? db.select({
+          id: claims.id, status: claims.status, claimantEmail: claims.claimantEmail, answer: claims.answer,
+          created: claims.created, codeChecked: claims.codeChecked, pickupPoint: claims.pickupPoint, pickupCode: claims.pickupCode,
+          hasEvidence: sql<number>`${claims.evidence} <> ''`,
+        }).from(claims).where(and(eq(claims.reportId, row.id), isFinder ? undefined : eq(claims.claimantEmail, me)))
+          .orderBy(desc(claims.created))
+      : Promise.resolve([]),
+    db.select().from(events).where(eq(events.reportId, row.id)).orderBy(events.created),
+    me
+      ? db
+          .select({ id: reports.id, caseCode: reports.caseCode, title: reports.title, category: reports.category, status: reports.status })
+          .from(reports)
+          .where(and(visibleReport(), eq(reports.email, me), eq(reports.kind, "Lost")))
+      : Promise.resolve([]),
+  ]);
   const returned = all.filter((c) => (row.kind === "Lost" ? isFinder : c.claimantEmail === me) && c.status === "Returned").map((c) => c.id);
-  const thanked = returned.length ? await getDb().select({ id: stamps.claimId }).from(stamps).where(inArray(stamps.claimId, returned)) : [];
+  const [names, thanked] = await Promise.all([
+    isFinder && all.length
+      ? db.select().from(users).where(inArray(users.email, all.map((c) => c.claimantEmail)))
+      : Promise.resolve([]),
+    returned.length
+      ? db.select({ id: stamps.claimId }).from(stamps).where(inArray(stamps.claimId, returned))
+      : Promise.resolve([]),
+  ]);
   const clueWords = tokenize(row.hiddenClue).filter((w) => w.length > 2);
 
   const views: ClaimView[] = all
@@ -99,14 +113,6 @@ export async function GET(r: Request) {
         ? { ...base, pickupCode: c.codeChecked ? undefined : c.pickupCode, deskLocation: row.deskLocation }
         : base;
     });
-
-  const trail = await getDb().select().from(events).where(eq(events.reportId, row.id)).orderBy(events.created);
-  const myLost = me
-    ? await getDb()
-        .select({ id: reports.id, caseCode: reports.caseCode, title: reports.title, category: reports.category, status: reports.status })
-        .from(reports)
-        .where(and(visibleReport(), eq(reports.email, me), eq(reports.kind, "Lost")))
-    : [];
 
   const detail: CaseDetail = {
     item: publicItem(row, me),

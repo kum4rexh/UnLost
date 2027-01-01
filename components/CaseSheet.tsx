@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useCallback, useState } from "react";
-import { MAX_CLAIM_ATTEMPTS, type CaseDetail, type ClaimView } from "../lib/campus";
+import { MAX_CLAIM_ATTEMPTS, type CampusItem, type CaseDetail, type ClaimView } from "../lib/campus";
 import { ago, api, apiPath, messageOf, useLoad } from "../lib/client";
 import { downloadCasePoster } from "../lib/poster";
 import { useApp } from "./app-context";
@@ -20,26 +20,51 @@ const STATUS: Record<string, string> = {
   Returned: "Returned",
 };
 
-export function CaseSheet({ id, onClose, onChanged }: {
+const CASE_CACHE_TTL_MS = 30_000;
+const caseDetailCache = new Map<string, { detail: CaseDetail; at: number }>();
+
+export function CaseSheet({ id, initialItem, onClose, onChanged }: {
   id: string;
+  initialItem?: CampusItem;
   onClose: () => void;
   onChanged: () => void;
 }) {
   const { email, notes, config, withUser, toast } = useApp();
-  const [data, setData] = useState<CaseDetail | null>(null);
+  const cacheKey = `${email}|${id}`;
+  const cachedEntry = caseDetailCache.get(cacheKey);
+  const [data, setData] = useState<CaseDetail | null>(() => {
+    if (cachedEntry && Date.now() - cachedEntry.at < CASE_CACHE_TTL_MS) return cachedEntry.detail;
+    if (initialItem) {
+      return {
+        item: initialItem,
+        events: [],
+        claims: [],
+        myLost: [],
+      };
+    }
+    return null;
+  });
+  const [loadingDetail, setLoadingDetail] = useState<boolean>(() => {
+    const hit = caseDetailCache.get(cacheKey);
+    return !hit || Date.now() - hit.at >= CASE_CACHE_TTL_MS;
+  });
   const [posterBusy, setPosterBusy] = useState(false);
   const [error, setError] = useState("");
   const newest = notes[0]?.id;
 
   const load = useCallback(async () => {
     try {
-      setData(await api<CaseDetail>(`/api/items?id=${encodeURIComponent(id)}`));
+      const fresh = await api<CaseDetail>(`/api/items?id=${encodeURIComponent(id)}`);
+      caseDetailCache.set(`${email}|${id}`, { detail: fresh, at: Date.now() });
+      setData(fresh);
     } catch (e) {
       setError(messageOf(e));
+    } finally {
+      setLoadingDetail(false);
     }
-  }, [id]);
+  }, [id, email]);
 
-  // Reload when the case, the viewer or their alerts change
+  // Reload immediately when the case, the viewer or their alerts change
   useLoad(load, `${email} ${newest}`);
 
   /** Runs one change, reports the result, then refreshes the case. */
@@ -47,6 +72,7 @@ export function CaseSheet({ id, onClose, onChanged }: {
     setError("");
     try {
       const res = await api<{ message?: string } | undefined>(url, method, body);
+      caseDetailCache.delete(`${email}|${id}`);
       toast(res?.message ?? done ?? "Saved");
       await load();
       onChanged();
@@ -116,26 +142,32 @@ export function CaseSheet({ id, onClose, onChanged }: {
           {item.details && <p className="lead case-details">{item.details}</p>}
           {error && <p className="error" role="alert">{error}</p>}
 
-          {item.mine && item.kind === "Found" && <Finder data={data} act={act} />}
+          {loadingDetail && events.length === 0 ? (
+            <p className="hint" role="status">Syncing latest claims &amp; timeline…</p>
+          ) : (
+            <>
+              {item.mine && item.kind === "Found" && <Finder data={data} act={act} />}
 
-          {!item.mine && item.kind === "Found" && !closed && !live && (
-            claims.length >= MAX_CLAIM_ATTEMPTS ? (
-              <div className="panel"><h3>No attempts left</h3><p>You’ve used all three tries on this item.</p></div>
-            ) : !email ? (
-              <button className="pill spark" onClick={() => withUser(() => {})}>Sign in to claim</button>
-            ) : <ClaimForm
-              key={claims.length}
-              lost={data.myLost}
-              declined={claims.some((c) => c.status === "Rejected")}
-              onSend={(answer, lostReportId) => withUser(() => void act("/api/claims", "POST", { reportId: item.id, answer, lostReportId }, "Sent privately to the finder"))}
-            />
-          )}
-          {!item.mine && item.kind === "Found" && live && <MyClaim claim={live} title={item.title} act={act} />}
+              {!item.mine && item.kind === "Found" && !closed && !live && (
+                claims.length >= MAX_CLAIM_ATTEMPTS ? (
+                  <div className="panel"><h3>No attempts left</h3><p>You’ve used all three tries on this item.</p></div>
+                ) : !email ? (
+                  <button className="pill spark" onClick={() => withUser(() => {})}>Sign in to claim</button>
+                ) : <ClaimForm
+                  key={claims.length}
+                  lost={data.myLost}
+                  declined={claims.some((c) => c.status === "Rejected")}
+                  onSend={(answer, lostReportId) => withUser(() => void act("/api/claims", "POST", { reportId: item.id, answer, lostReportId }, "Sent privately to the finder"))}
+                />
+              )}
+              {!item.mine && item.kind === "Found" && live && <MyClaim claim={live} title={item.title} act={act} />}
 
-          {item.kind === "Lost" && (
-            item.mine ? <LostResponses data={data} act={act} /> :
-            email ? <FindForm key={item.id} data={data} live={live} act={act} /> :
-            !closed && <button className="pill spark" onClick={() => withUser(() => {})}>Sign in to report a find</button>
+              {item.kind === "Lost" && (
+                item.mine ? <LostResponses data={data} act={act} /> :
+                email ? <FindForm key={item.id} data={data} live={live} act={act} /> :
+                !closed && <button className="pill spark" onClick={() => withUser(() => {})}>Sign in to report a find</button>
+              )}
+            </>
           )}
 
           <div className="case-actions">

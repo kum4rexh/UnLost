@@ -16,7 +16,8 @@ export function ItemArt({ category, photo, title, priority, full }: {
   category: string; title?: string; photo?: string; priority?: boolean; full?: boolean;
 }) {
   const isStudio = !photo;
-  const src = full ? photo || STUDIO_PHOTOS[category] : artSrc(category, photo);
+  // Always use the smaller, already-cached .webp studio art so Case Sheet paints in 0ms.
+  const src = artSrc(category, photo);
 
   return (
     <div className={`item-art w-full h-full relative overflow-hidden ${isStudio ? "is-studio" : ""}`}>

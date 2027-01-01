@@ -378,6 +378,7 @@ export default function UnLostPage() {
       {openCase && (
         <CaseSheet
           id={openCase}
+          initialItem={items.find((i) => i.id === openCase || i.caseCode === openCase)}
           onClose={() => setOpenCase("")}
           onChanged={() => void reload()}
         />

@@ -152,7 +152,14 @@ export default function DeskPage() {
           </>
         )}
       </main>
-      {open && <CaseSheet id={open} onClose={() => setOpen("")} onChanged={() => void load()} />}
+      {open && (
+        <CaseSheet
+          id={open}
+          initialItem={mine?.reports.find((r) => r.id === open) ?? mine?.claims.find((c) => c.id === open)}
+          onClose={() => setOpen("")}
+          onChanged={() => void load()}
+        />
+      )}
     </>
   );
 }
