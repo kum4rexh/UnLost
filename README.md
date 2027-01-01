@@ -13,11 +13,11 @@
 *One verified, privacy-first lost &amp; found for every batch, hostel, and academic block at **ABV-IIITM Gwalior**.*
 
 <p>
-  <a href="https://unlost.abv-iiitm.workers.dev/"><img src="https://img.shields.io/badge/LAUNCH%20SITE-unlost.abv--iiitm.workers.dev-ff4f24?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Live Site" /></a>
-  <a href="#tech-stack"><img src="https://img.shields.io/badge/STACK-Next.js%20%2B%20Workers%20%2B%20D1-0c2229?style=for-the-badge&logo=cloudflareworkers&logoColor=7fe3df" alt="Stack" /></a>
-  <a href="#retrace-your-day--interactive-3d-campus-map"><img src="https://img.shields.io/badge/3D%20MAP-Three.js%20WebGL-123f49?style=for-the-badge&logo=threedotjs&logoColor=white" alt="Three.js" /></a>
-  <a href="#highlights"><img src="https://img.shields.io/badge/VISION-MobileCLIP--S0-163c46?style=for-the-badge&logo=onnx&logoColor=64e3ac" alt="MobileCLIP-S0" /></a>
-  <a href="#security--privacy"><img src="https://img.shields.io/badge/SECURITY-RS256%20%C2%B7%20CSRF%20%C2%B7%20HSTS-061014?style=for-the-badge&labelColor=061014&color=64e3ac" alt="Security" /></a>
+  <a href="https://unlost.abv-iiitm.workers.dev/"><img src="https://img.shields.io/badge/LAUNCH%20SITE-unlost.abv--iiitm.workers.dev-f59e0b?style=for-the-badge&logo=cloudflare&logoColor=09090b" alt="Live Site" /></a>
+  <a href="#tech-stack"><img src="https://img.shields.io/badge/STACK-Next.js%20%2B%20Workers%20%2B%20D1-1c1710?style=for-the-badge&logo=cloudflareworkers&logoColor=fbbf24" alt="Stack" /></a>
+  <a href="#retrace-your-day--interactive-3d-campus-map"><img src="https://img.shields.io/badge/3D%20MAP-Three.js%20WebGL-0c2042?style=for-the-badge&logo=threedotjs&logoColor=38bdf8" alt="Three.js" /></a>
+  <a href="#highlights"><img src="https://img.shields.io/badge/VISION-MobileCLIP--S0-0c2e24?style=for-the-badge&logo=onnx&logoColor=34d399" alt="MobileCLIP-S0" /></a>
+  <a href="#security--privacy"><img src="https://img.shields.io/badge/SECURITY-RS256%20%C2%B7%20CSRF%20%C2%B7%20HSTS-09090b?style=for-the-badge&labelColor=09090b&color=34d399" alt="Security" /></a>
 </p>
 
 <p>
@@ -33,11 +33,16 @@
 
 </div>
 
----
+<p align="center"><img src="docs/assets/divider.svg" alt="" width="100%" /></p>
 
+> [!IMPORTANT]
 > **The problem:** Lost-and-found messages disappear in WhatsApp group noise within minutes—and posting full photos publicly invites fake claims.
 >
 > **UnLost** replaces scattered group chats with **on-device AI photo &amp; text matching**, an **interactive 3D campus map**, **hidden-clue private claims**, **single-use pickup codes**, and **zero-PII QR tags**.
+
+<p align="center">
+  <img src="docs/assets/stats-bar.svg" alt="UnLost at a glance" width="100%" />
+</p>
 
 <br />
 
@@ -98,6 +103,8 @@
 </table>
 
 <br />
+
+<p align="center"><img src="docs/assets/divider.svg" alt="" width="100%" /></p>
 
 <a id="tour"></a>
 <img src="docs/assets/headings/tour.svg" alt="Tour" height="40" />
@@ -194,6 +201,8 @@
 
 <br />
 
+<p align="center"><img src="docs/assets/divider.svg" alt="" width="100%" /></p>
+
 <a id="how-it-works"></a>
 <img src="docs/assets/headings/how-it-works.svg" alt="How It Works" height="40" />
 
@@ -244,21 +253,23 @@
 </table>
 
 - **Isolated Test Mode Sandbox:** Dedicated D1 database (`unlost-admin-sandbox`) lets admins switch between test users **`A`**, **`B`**, **`C`**, and **`D`** to run full lost/found/claim/stamp flows—plus sandbox-only seeding and one-click reset—without ever touching live student records.
-- **Full-Site Theme &amp; Copy Controls:** Switch between **6 color themes** (*Petrol*, *Obsidian*, *Sapphire*, *Emerald*, *Plum*, *Charcoal*) plus custom accent override, executive left-rule announcement banner, maintenance page, section visibility toggles, and all homepage text.
+- **Full-Site Theme &amp; Copy Controls:** Switch between **6 zero-flash SSR color themes** (*Petrol*, *Obsidian*, *Sapphire*, *Emerald*, *Plum*, *Charcoal*) plus custom accent override, executive left-rule announcement banner, maintenance page, section visibility toggles, and instant Evidence Dossier case previews.
 - **Live 3D Map Studio:** Click any building in the real 3D WebGL scene to **relocate (`X/Y/Z`), resize, rotate, rename, reassign zones, hide/restore**, or drop new **buildings, domes, kiosks, trees, street lamps, benches, and beacon pins**—saved straight to D1 and pushed live.
 - **Lifecycle, Flagging &amp; Backups:** Daily cron reminders (`7 days`) and auto-archive (`30 days`), repeated wrong-claim flagging (`2+` rejections), single-report delete with confirmation, bulk edit/delete, CSV/JSON backups, and full **`admin_audit`** log.
 
 <br />
+
+<p align="center"><img src="docs/assets/divider.svg" alt="" width="100%" /></p>
 
 <a id="security--privacy"></a>
 <img src="docs/assets/headings/security.svg" alt="Security &amp; Privacy" height="40" />
 
 | Layer | Guarantee |
 | :--- | :--- |
-| **Institute Auth** | RS256 Google ID-token verification against Google JWKS; enforces `aud`, `iss`, `exp`, recent `auth_time`, `email_verified`, and `@iiitm.ac.in`. Sessions stored solely as **SHA-256 hashes** in `HttpOnly; SameSite=Lax; Secure` cookies. |
-| **Edge Headers** | `HSTS`, `nosniff`, `X-Frame-Options: SAMEORIGIN`, `COOP: same-origin-allow-popups`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `X-Robots-Tag: noindex, nofollow` on `/admin`, `/api/*`, and `/t/*`. |
-| **CSRF &amp; Abuse Protection** | Cross-site mutating requests blocked (`403`) via `Sec-Fetch-Site` &amp; `Origin` validation; **1.2 MB** body limit (`413`); D1 fixed-window rate limits across every API endpoint. |
-| **Zero-Leak Privacy** | Hidden clues never leave the server to claimants; pickup points unlock only upon approval; QR scan pages show zero owner PII; `/api/admin` fails closed (`401`/`403`) with zero admin emails in client bundles. |
+| **Institute Auth** | RS256 Google ID-token verification against Google JWKS; enforces `aud`, `iss`, `exp`, `iat`, `email_verified`, `google.com`, and `@iiitm.ac.in`, with one-time JWK refresh on key rotation. Sessions stored solely as **SHA-256 hashes** in `HttpOnly; SameSite=Lax; Secure` cookies. |
+| **Edge Security Wall** | `HSTS`, `nosniff`, `X-Permitted-Cross-Domain-Policies: none`, `COOP: same-origin-allow-popups`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options: DENY` + `frame-ancestors 'none'` + `CORP: same-origin` on `/admin` &amp; `/api/*`, `X-Robots-Tag: noindex`, and global `500` error masking. |
+| **CSRF, Upload &amp; SSRF** | Cross-site mutating requests blocked (`403`) via `Sec-Fetch-Site` &amp; `Origin`; **1.2 MB** body limit (`413`) including chunked streams; strict JSON validation (`400`); **JPEG magic-byte (`FF D8 FF`)** upload verification; Web Push **official-host SSRF allowlist**. |
+| **Abuse &amp; Zero-Leak Privacy** | D1 fixed-window rate limits on every route + per-claim pickup-code lockout (`10 / 10 min`) + QR lookup throttling; atomic D1 `batch` handover &amp; report delete; CSV formula escaping; hidden clues &amp; admin emails never leak to clients. |
 
 <br />
 
@@ -294,9 +305,10 @@ npm run dev
 ```bash
 # Typecheck & verification suites
 npx tsc --noEmit
+npm run test:auth             # RS256 token checks, JWK rotation & all rejection reasons
 node tests/campus-map.mjs     # 1,122+ campus routes & zone matching
 npm run test:admin            # Isolated D1 E2E suite for /admin & RBAC
-npm run test:recovery         # 5 E2E suites covering full handover flows
+npm run test:recovery         # 6 E2E suites covering full handover flows
 
 # Build & deploy to Cloudflare Workers
 npm run build
@@ -364,7 +376,7 @@ curl https://unlost.abv-iiitm.workers.dev/api/health
 <br />
 
 <a href="https://github.com/kum4rexh/UnLost/stargazers">
-  <img src="https://img.shields.io/badge/⭐%20STAR%20THIS%20REPO-SUPPORT%20TEAM%20KINETIX-ff4f24?style=for-the-badge" alt="Star on GitHub" />
+  <img src="https://img.shields.io/badge/⭐%20STAR%20THIS%20REPO-SUPPORT%20TEAM%20KINETIX-f59e0b?style=for-the-badge&labelColor=1c1710" alt="Star on GitHub" />
 </a>
 
 </div>

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="106" viewBox="0 0 920 106" role="img" aria-label="UnLost At a Glance: 1,122+ campus routes, 6 live themes, 0ms instant case open, 100% free tier, RS256 and D1 edge security">
+  <defs>
+    <linearGradient id="cardBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1c1710"/>
+      <stop offset="100%" stop-color="#09090b"/>
+    </linearGradient>
+    <linearGradient id="numGold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#ff7249"/>
+    </linearGradient>
+    <linearGradient id="numSky" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+    <linearGradient id="numMint" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#fde68a"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="1" y="1" width="918" height="104" rx="16" fill="url(#cardBg)" stroke="#f59e0b" stroke-opacity="0.32" stroke-width="1.2"/>
+
+  <!-- Item 1 -->
+  <text x="92" y="49" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-size="28" font-weight="900" fill="url(#numGold)">1,122+</text>
+  <text x="92" y="72" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" letter-spacing="1.4" fill="#b2aa9c">3D WALK ROUTES</text>
+  <line x1="184" y1="24" x2="184" y2="82" stroke="#f4f1ea" stroke-opacity="0.12"/>
+
+  <!-- Item 2 -->
+  <text x="276" y="49" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-size="28" font-weight="900" fill="url(#numSky)">6</text>
+  <text x="276" y="72" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" letter-spacing="1.4" fill="#b2aa9c">LIVE SSR THEMES</text>
+  <line x1="368" y1="24" x2="368" y2="82" stroke="#f4f1ea" stroke-opacity="0.12"/>
+
+  <!-- Item 3 -->
+  <text x="460" y="49" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-size="28" font-weight="900" fill="url(#numMint)">0 ms</text>
+  <text x="460" y="72" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" letter-spacing="1.4" fill="#b2aa9c">INSTANT CASE OPEN</text>
+  <line x1="552" y1="24" x2="552" y2="82" stroke="#f4f1ea" stroke-opacity="0.12"/>
+
+  <!-- Item 4 -->
+  <text x="644" y="49" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-size="28" font-weight="900" fill="url(#numGold)">0</text>
+  <text x="644" y="72" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" letter-spacing="1.4" fill="#b2aa9c">ADS OR DATA SALES</text>
+  <line x1="736" y1="24" x2="736" y2="82" stroke="#f4f1ea" stroke-opacity="0.12"/>
+
+  <!-- Item 5 -->
+  <text x="828" y="49" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-size="28" font-weight="900" fill="url(#numSky)">100%</text>
+  <text x="828" y="72" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600" letter-spacing="1.4" fill="#b2aa9c">FREE EDGE TIER</text>
+</svg>
