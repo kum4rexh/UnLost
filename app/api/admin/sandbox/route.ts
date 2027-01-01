@@ -37,7 +37,11 @@ async function dispatch(r: Request) {
   return testContext.run({ db, email: actor.email, id: actor.id }, async () => {
     if (key === "POST start") {
       await ensureDb();
-      await db.batch(testAccounts.map(a => db.prepare("INSERT OR IGNORE INTO users (email,name) VALUES (?,?)").bind(a.email,a.name)));
+      await db.batch(
+        testAccounts.map(a =>
+          db.prepare("INSERT INTO users (email,name) VALUES (?,?) ON CONFLICT(email) DO UPDATE SET name = excluded.name").bind(a.email, a.name)
+        )
+      );
       return json({ ok: true, counts: await getSandboxCounts() });
     }
     if (key === "GET stats") {

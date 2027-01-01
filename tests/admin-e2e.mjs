@@ -47,7 +47,7 @@ export async function checkAdmin(port) {
   await simulate("a","start",{});
   await simulate("unknown","auth",undefined,"GET",400);
   await simulate("a","admin",{},"POST",404);
-  assert.equal((await simulate("a","auth")).email,"asha@test.invalid");
+  assert.equal((await simulate("a","auth")).email,"a@test.invalid");
   const loss = await simulate("a","items",{kind:"Lost",category:"earbuds",title:"Test earbuds",zones:["library"],date:"2026-12-31",timeApprox:"03:10 PM"});
   const detail = "items&id="+loss.id;
   assert.equal((await req("/api/items?id="+loss.id,{},adminCookie)).status,404);

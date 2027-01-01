@@ -70,7 +70,27 @@
     </td>
     <td width="50%" valign="top">
       <h4>🛠️ Command Control Admin Console</h4>
-      Restricted <code>/admin</code> portal with live D1 settings, presets, interactive <b>3D Map Studio</b>, QR Studio, custom categories/zones, CSV/JSON backup &amp; audit trail.
+      Restricted <code>/admin</code> portal with live D1 settings, <b>6 color themes</b> + custom accent, <b>Test mode</b> sandbox (<code>A–D</code>), <b>3D Map Studio</b>, QR Studio, lifecycle checks, claim flagging &amp; audit trail.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>📸 Direct Camera, Gallery &amp; Auto-Category</h4>
+      On <i>“I found it”</i>, snap straight from the live camera or pick from gallery, paint over names/faces privately, and get instant category suggestions from photo &amp; text matching.
+    </td>
+    <td width="50%" valign="top">
+      <h4>📬 Thank-You Stamp Cards &amp; Direct Recovery</h4>
+      Finders can reply privately to a Lost case without posting a duplicate. After handover, owners send a flippable <b>thank-you stamp card</b> saved to the finder’s album.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>🖨️ Printable Posters &amp; 8-Tag A4 QR Pack</h4>
+      Export a theme-matched <b>1080×1520 PNG poster</b> with a scannable QR code from any open case—or generate an <b>8-tag starter pack</b> ready for one A4 print sheet.
+    </td>
+    <td width="50%" valign="top">
+      <h4>⚡ Smart Duplicate Check &amp; Auto-Lifecycle</h4>
+      Warns before posting if a matching opposite-kind case already exists. A daily cron sends <b>7-day reminders</b>, archives stale cases after <b>30 days</b>, and flags repeated wrong claims.
     </td>
   </tr>
 </table>
@@ -122,6 +142,45 @@
 
 <br />
 
+### Thank-You Stamp Cards
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/stamp-card-front.png" alt="UnLost Thank-You Stamp Card Front" width="100%" />
+      <br /><sub><b>Stamp Card — Front</b> — Perforated collectible stamp earned when a returned item is confirmed in <code>/desk#album</code>.</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/stamp-card-back.png" alt="UnLost Thank-You Stamp Card Back" width="100%" />
+      <br /><sub><b>Stamp Card — Flipped Note</b> — Click any stamp to flip it and read the owner’s private thank-you message &amp; location.</sub>
+    </td>
+  </tr>
+</table>
+
+<br />
+
+### Reporting, Starter QR Pack &amp; Privacy Policy
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/report-camera-gallery.png" alt="UnLost Report Form — Use camera and From gallery" width="100%" />
+      <br /><sub><b>Camera + Gallery Reporting</b> — Side-by-side <i>Use camera</i> &amp; <i>From gallery</i> for found items, auto-suggested category, and duplicate check before posting.</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/qr-starter-pack.png" alt="UnLost 8-Tag A4 QR Starter Pack" width="100%" />
+      <br /><sub><b>8-Tag A4 QR Starter Pack</b> — Create tags for keys, charger, earbuds, bottle, calculator, ID card, wallet &amp; laptop bag in one click.</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/screenshots/privacy-page.png" alt="UnLost Privacy Policy" width="100%" />
+  <br /><sub><b>Privacy Policy (<code>/privacy</code>)</b> — Clear breakdown of what stays private, what others see, and how accounts &amp; alerts work.</sub>
+</p>
+
+<br />
+
 ### Feature Overview &amp; Editorial Finish
 
 <p align="center">
@@ -162,14 +221,25 @@
     </td>
     <td width="50%" align="center" valign="top">
       <img src="docs/screenshots/admin-overview.png" alt="UnLost Admin Overview" width="100%" />
-      <br /><sub><b>Command Control</b> — Live D1 KPIs, LED telemetry marquee, one-click presets, 3D Map Studio, QR Studio, bulk tools &amp; audit log.</sub>
+      <br /><sub><b>Command Control</b> — Live D1 KPIs, <b>Test mode</b> launcher, live switches strip, presets, 3D Map Studio, QR Studio &amp; tab counts.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/admin-settings-banner.png" alt="UnLost Admin Settings and Banner Controls" width="100%" />
+      <br /><sub><b>Full-Site Settings &amp; Banner</b> — Sub-tabs for themes, copy, section visibility, rules, AI thresholds, tickers &amp; left-rule announcement banner preview.</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/screenshots/admin-actions.png" alt="UnLost Admin Presets and Quick Testing Actions" width="100%" />
+      <br /><sub><b>Presets &amp; Sandbox Testing</b> — Toggle presets on/off, seed or reset <b>Test mode</b> without touching live data, and run reminder/archive checks.</sub>
     </td>
   </tr>
 </table>
 
+- **Isolated Test Mode Sandbox:** Dedicated D1 database (`unlost-admin-sandbox`) lets admins switch between test users **`A`**, **`B`**, **`C`**, and **`D`** to run full lost/found/claim/stamp flows—plus sandbox-only seeding and one-click reset—without ever touching live student records.
+- **Full-Site Theme &amp; Copy Controls:** Switch between **6 color themes** (*Petrol*, *Obsidian*, *Sapphire*, *Emerald*, *Plum*, *Charcoal*) plus custom accent override, executive left-rule announcement banner, maintenance page, section visibility toggles, and all homepage text.
 - **Live 3D Map Studio:** Click any building in the real 3D WebGL scene to **relocate (`X/Y/Z`), resize, rotate, rename, reassign zones, hide/restore**, or drop new **buildings, domes, kiosks, trees, street lamps, benches, and beacon pins**—saved straight to D1 and pushed live.
-- **One-Click Presets:** Switch between *Open Live*, *Exam Rush*, *Testing Lockdown*, and *Night Campus*.
-- **Full Data Controls:** Bulk edit/delete reports, override claims, seed/clear test items, export **CSV / JSON backups**, restore configs, and review every action in **`admin_audit`**.
+- **Lifecycle, Flagging &amp; Backups:** Daily cron reminders (`7 days`) and auto-archive (`30 days`), repeated wrong-claim flagging (`2+` rejections), single-report delete with confirmation, bulk edit/delete, CSV/JSON backups, and full **`admin_audit`** log.
 
 <br />
 

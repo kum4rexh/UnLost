@@ -41,7 +41,9 @@ function assertSandboxDb(): D1Database {
 async function ensureSandboxUsers(testDb: D1Database) {
   await testDb.batch(
     testAccounts.map((a) =>
-      testDb.prepare("INSERT OR IGNORE INTO users (email, name) VALUES (?, ?)").bind(a.email, a.name)
+      testDb
+        .prepare("INSERT INTO users (email, name) VALUES (?, ?) ON CONFLICT(email) DO UPDATE SET name = excluded.name")
+        .bind(a.email, a.name)
     )
   );
 }
