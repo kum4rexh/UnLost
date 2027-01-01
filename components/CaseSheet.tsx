@@ -67,25 +67,53 @@ export function CaseSheet({ id, onClose, onChanged }: {
   const shareText = `${item.kind}: ${item.title}, ${item.place}. ${item.kind === "Found" ? "Is it yours?" : "Have you seen it?"} ${link}`;
   const live = claims.find((c) => ["Pending", "NeedsPhoto", "Approved", "Returned"].includes(c.status));
 
+  const statusText = closed ? "Returned to owner" : item.status === "At desk" ? "Held at desk" : "Open on campus board";
+  const formattedDate = item.date.split("-").reverse().join("/");
+
   return (
     <Dialog title={item.title} wide onClose={onClose}>
-      <div className="case">
+      <div className="case case-dossier">
+        <div className="case-scanline" aria-hidden="true" />
+        <div className="case-file-bar">
+          <div className="case-file-id">
+            <i aria-hidden="true" />
+            <span>CASE FILE // <strong className="holo-code">{item.caseCode}</strong></span>
+          </div>
+          <span className="case-file-class">CLASS: {closed ? "CLOSED" : item.kind.toUpperCase()}</span>
+        </div>
+
         <div className="case-side">
-          <div className="case-photo">
-            <ItemArt title={item.title} category={item.category} photo={item.photo} full />
-            {closed && <span className="stamp">Returned</span>}
+          <div className={`case-polaroid ${closed ? "is-closed" : ""}`}>
+            <div className="case-photo">
+              <ItemArt title={item.title} category={item.category} photo={item.photo} full />
+              <span className="crop tl" aria-hidden="true" />
+              <span className="crop tr" aria-hidden="true" />
+              <span className="crop bl" aria-hidden="true" />
+              <span className="crop br" aria-hidden="true" />
+            </div>
+            <div className="case-polaroid-cap">
+              <span>{item.photo ? "EXH. A — FRONT" : "EXH. A — REF"}</span>
+              <span>{config.settings.campusLabel.split(" ")[0] || "CAMPUS"}</span>
+            </div>
+            {closed && <span className="stamp">Closed</span>}
           </div>
           {!item.photo && <p className="hint">Illustration, not a photo of this item</p>}
-          <ol className="trail" aria-label="What’s happened so far">
-            {events.map((e, i) => <li key={i}><span>{e.note}</span><time>{ago(e.created)}</time></li>)}
-          </ol>
         </div>
 
         <div className="case-main">
-          <p className="case-meta"><span className="holo-code">{item.caseCode}</span> {item.kind} {item.date.split("-").reverse().join("/")}, {item.timeApprox}</p>
+          <p className="case-meta">● {statusText}</p>
           <h2 className="sheet-title">{item.title}</h2>
-          <p className="case-place"><Icon name="pin" /> {item.place}</p>
-          {item.details && <p className="lead">{item.details}</p>}
+          <div className="case-meta-grid">
+            <div>
+              <span>Location</span>
+              <b><Icon name="pin" /> {item.place}</b>
+            </div>
+            <div>
+              <span>Time log</span>
+              <b>{formattedDate} · {item.timeApprox}</b>
+            </div>
+          </div>
+          {item.details && <p className="lead case-details">{item.details}</p>}
           {error && <p className="error" role="alert">{error}</p>}
 
           {item.mine && item.kind === "Found" && <Finder data={data} act={act} />}
@@ -137,6 +165,10 @@ export function CaseSheet({ id, onClose, onChanged }: {
             )}
             {item.mine && !closed && <Remove onRemove={async () => { if (await act(`/api/items?id=${item.id}`, "DELETE", undefined, "Report removed")) onClose(); }} />}
           </div>
+
+          <ol className="trail" aria-label="What’s happened so far">
+            {events.map((e, i) => <li key={i}><span>{e.note}</span><time>{ago(e.created)}</time></li>)}
+          </ol>
         </div>
       </div>
     </Dialog>
