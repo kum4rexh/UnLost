@@ -5,6 +5,7 @@
 </a>
 
 <br />
+<img src="docs/assets/headings/hero-title.svg" alt="UnLost — Lost on campus. Found in private." width="760" />
 <br />
 
 ### 🌐 **Visit Live:** [https://unlost.abv-iiitm.workers.dev/](https://unlost.abv-iiitm.workers.dev/)
@@ -40,7 +41,8 @@
 
 <br />
 
-## Highlights
+<a id="highlights"></a>
+<img src="docs/assets/headings/highlights.svg" alt="Highlights" height="40" />
 
 <table>
   <tr>
@@ -97,7 +99,8 @@
 
 <br />
 
-## Tour
+<a id="tour"></a>
+<img src="docs/assets/headings/tour.svg" alt="Tour" height="40" />
 
 ### Desktop &amp; Mobile Experience
 
@@ -190,7 +193,8 @@
 
 <br />
 
-## How It Works
+<a id="how-it-works"></a>
+<img src="docs/assets/headings/how-it-works.svg" alt="How It Works" height="40" />
 
 <p align="center">
   <img src="docs/assets/flow-diagram.svg" alt="UnLost End-to-End Recovery Flow" width="100%" />
@@ -203,7 +207,8 @@
 
 <br />
 
-## Architecture
+<a id="architecture"></a>
+<img src="docs/assets/headings/architecture.svg" alt="Architecture" height="40" />
 
 <p align="center">
   <img src="docs/assets/architecture.svg" alt="UnLost System Architecture" width="100%" />
@@ -211,7 +216,8 @@
 
 <br />
 
-## Admin Command Control
+<a id="admin-command-control"></a>
+<img src="docs/assets/headings/admin.svg" alt="Admin Command Control" height="40" />
 
 <table>
   <tr>
@@ -243,7 +249,8 @@
 
 <br />
 
-## Security &amp; Privacy
+<a id="security--privacy"></a>
+<img src="docs/assets/headings/security.svg" alt="Security &amp; Privacy" height="40" />
 
 | Layer | Guarantee |
 | :--- | :--- |
@@ -254,7 +261,8 @@
 
 <br />
 
-## Tech Stack
+<a id="tech-stack"></a>
+<img src="docs/assets/headings/tech-stack.svg" alt="Tech Stack" height="40" />
 
 | Category | Technologies |
 | :--- | :--- |
@@ -266,7 +274,8 @@
 
 <br />
 
-## Developers
+<a id="developers"></a>
+<img src="docs/assets/headings/developers.svg" alt="Developers" height="40" />
 
 ```bash
 git clone https://github.com/kum4rexh/UnLost.git
@@ -316,7 +325,8 @@ curl https://unlost.abv-iiitm.workers.dev/api/health
 
 ---
 
-## Team Kinetix
+<a id="team-kinetix"></a>
+<img src="docs/assets/headings/team.svg" alt="Team Kinetix" height="40" />
 
 <div align="center">
 

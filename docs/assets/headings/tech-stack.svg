@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="46" viewBox="0 0 320 46" role="img" aria-label="TECH STACK">
+  <defs>
+    <linearGradient id="g_tech-stack" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#a78bfa"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="10" width="5" height="24" rx="2.5" fill="url(#g_tech-stack)"/>
+  <text x="16" y="31" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-size="26" font-weight="800" letter-spacing="1.8" fill="url(#g_tech-stack)">TECH STACK</text>
+  <rect x="16" y="40" width="180" height="2" rx="1" fill="url(#g_tech-stack)" opacity="0.45"/>
+</svg>
