@@ -53,7 +53,7 @@ export default function TagsPage() {
         <p className="page-sub">Print one, stick it on, forget about it. If someone finds it they scan, tap a place, and you hear about it.</p>
         <form className="inline make" onSubmit={make}>
           <label className="field">What’s it for?<input required maxLength={50} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Earbud case" /></label>
-          <button className="pill spark small">Make a tag</button>
+          <button className="pill spark small" disabled={!ready} aria-busy={!ready}>Make a tag</button>
         </form>
         {ready && !email && <p className="hint">You’ll sign in with your institute Google account first, so alerts reach you.</p>}
         {tags && tags.length > 1 && <button className="pill ghost small" onClick={() => setPrinting("all")}>Print all active tags</button>}

@@ -20,6 +20,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [signIn, setSignIn] = useState(false);
   const [message, setMessage] = useState("");
   const after = useRef<(() => void) | null>(null);
+  const waitingAuth = useRef(false);
   const seen = useRef<Set<string> | null>(null);
   const cursor = useRef<number>(0);
   const unreadRef = useRef<number>(0);
@@ -50,15 +51,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [reloadConfig]);
 
   const loadSession = useCallback(async () => {
+    let resolvedEmail = "";
     try {
       const [s, c] = await Promise.all([
         api<Session>("/api/auth"),
         api<PublicAppConfig>("/api/config").catch(() => null),
       ]);
+      resolvedEmail = s.email;
       setSession(s);
       if (c) setConfig(c);
     } finally {
       setReady(true);
+      if (waitingAuth.current) {
+        waitingAuth.current = false;
+        const pending = after.current;
+        if (resolvedEmail) {
+          after.current = null;
+          pending?.();
+        } else if (pending) {
+          setSignIn(true);
+        }
+      }
     }
   }, []);
 
@@ -189,6 +202,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     withUser: (then) => {
       if (session.email) return then();
       after.current = then;
+      if (!ready) {
+        waitingAuth.current = true;
+        return;
+      }
       setSignIn(true);
     },
     signOut: async () => {
