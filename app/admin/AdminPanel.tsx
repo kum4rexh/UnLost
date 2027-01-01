@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePointerFrame } from "../../components/motion";
 import { QrCode } from "../../components/QrCode";
 import { ago, api, messageOf } from "../../lib/client";
-import { ADMIN_PRESETS, SITE_THEMES, slugId, type AppSettings, type PublicAppConfig } from "../../lib/config-shared";
+import { ADMIN_PRESETS, isPresetActive, SITE_THEMES, slugId, type AppSettings, type PublicAppConfig } from "../../lib/config-shared";
 import { AdminMapStudio } from "./AdminMapStudio";
 
 type Tab = "overview" | "data" | "taxonomy" | "map" | "qr" | "settings" | "preview" | "users";
@@ -330,26 +330,62 @@ export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigCh
             </div>
 
             <section className="adm-card">
-              <div className="adm-between">
-                <div className="adm-card-head">
-                  <h2>One-Click Live Presets</h2>
-                  <p className="sub">Switch site modes, banners, limits, and 3D map moods instantly across all users.</p>
-                </div>
-              </div>
-              <div className="adm-presets">
-                {ADMIN_PRESETS.map((p) => (
-                  <button
-                    key={p.id}
-                    className="adm-preset"
-                    style={{ "--preset-tint": p.tint } as React.CSSProperties}
-                    disabled={busy}
-                    onClick={() => void act({ action: "apply-preset", presetId: p.id }, `Preset "${p.label}" deployed live`)}
-                  >
-                    <b>{p.label}</b>
-                    <span>{p.desc}</span>
-                  </button>
-                ))}
-              </div>
+              {(() => {
+                const activeSpecial = ADMIN_PRESETS.filter(
+                  (p) => p.id !== "open-live" && isPresetActive(p, data.config.settings)
+                );
+                return (
+                  <>
+                    <div className="adm-between">
+                      <div className="adm-card-head">
+                        <h2>One-Click Live Presets</h2>
+                        <p className="sub">Switch site modes, banners, limits, and 3D map moods instantly — click an active preset again to turn it off.</p>
+                      </div>
+                      {activeSpecial.length > 0 && (
+                        <button
+                          type="button"
+                          className="adm-btn"
+                          disabled={busy}
+                          onClick={() => void act({ action: "clear-preset" }, "Active preset turned off")}
+                        >
+                          Turn off {activeSpecial.length === 1 ? activeSpecial[0].label : "active presets"}
+                        </button>
+                      )}
+                    </div>
+                    <div className="adm-presets">
+                      {ADMIN_PRESETS.map((p) => {
+                        const isOpenLive = p.id === "open-live";
+                        const active = isOpenLive
+                          ? activeSpecial.length === 0 && isPresetActive(p, data.config.settings)
+                          : isPresetActive(p, data.config.settings);
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            className={`adm-preset ${active ? "active" : ""}`}
+                            style={{ "--preset-tint": p.tint } as React.CSSProperties}
+                            aria-pressed={active}
+                            disabled={busy}
+                            onClick={() => {
+                              if (active && !isOpenLive) {
+                                void act({ action: "clear-preset", presetId: p.id }, `Preset "${p.label}" turned off`);
+                              } else {
+                                void act({ action: "apply-preset", presetId: p.id }, `Preset "${p.label}" deployed live`);
+                              }
+                            }}
+                          >
+                            <div className="adm-preset-top">
+                              <b>{p.label}</b>
+                              {active && <em className="adm-preset-state">{isOpenLive ? "Active" : "ON · Turn off"}</em>}
+                            </div>
+                            <span>{p.desc}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                );
+              })()}
             </section>
 
             <div className="adm-grid">

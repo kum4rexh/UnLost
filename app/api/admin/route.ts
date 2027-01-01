@@ -29,7 +29,7 @@ import {
   upsertCustomCategory,
   upsertCustomZone,
 } from "../../../lib/config";
-import { ADMIN_PRESETS, slugId, type AppSettings } from "../../../lib/config-shared";
+import { ADMIN_PRESETS, getPresetResetPatch, slugId, type AppSettings } from "../../../lib/config-shared";
 import { ensureDb } from "../../../lib/ensure-db";
 import { firebaseReady } from "../../../lib/firebase-config";
 import { canPush } from "../../../lib/push";
@@ -338,6 +338,16 @@ export async function POST(r: Request) {
     const settings = await saveSettingsPatch(preset.patch);
     await logAudit(me, "apply-preset", `Applied preset: ${preset.label}`);
     return json({ ok: true, preset: preset.label, settings, publishedAt: settings.lastPublishedAt });
+  }
+
+  if (action === "clear-preset") {
+    const presetId = typeof b.presetId === "string" && b.presetId ? b.presetId : undefined;
+    if (presetId && !ADMIN_PRESETS.some((p) => p.id === presetId)) return fail("Unknown preset.");
+    const patch = getPresetResetPatch(presetId);
+    const settings = await saveSettingsPatch(patch);
+    const presetLabel = presetId ? (ADMIN_PRESETS.find((p) => p.id === presetId)?.label ?? presetId) : "all active presets";
+    await logAudit(me, "clear-preset", `Turned off preset: ${presetLabel}`);
+    return json({ ok: true, preset: presetLabel, settings, publishedAt: settings.lastPublishedAt });
   }
 
   if (action === "reset-settings") {

@@ -331,6 +331,29 @@
   border-color: var(--preset-tint, var(--hot));
   background: rgba(12, 34, 42, 0.86);
 }
+.adm-preset.active {
+  border-color: var(--preset-tint, var(--hot));
+  background: rgba(12, 36, 44, 0.92);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--preset-tint, var(--hot)) 45%, transparent), 0 14px 30px -18px var(--preset-tint, var(--hot));
+}
+.adm-preset-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.adm-preset-state {
+  font: 700 10.5px/1 var(--body);
+  font-style: normal;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 5px 8px;
+  border-radius: 99px;
+  color: var(--preset-tint, var(--bone));
+  border: 1px solid color-mix(in srgb, var(--preset-tint, var(--hot)) 55%, transparent);
+  background: color-mix(in srgb, var(--preset-tint, var(--hot)) 14%, transparent);
+  white-space: nowrap;
+}
 .adm-preset b {
   font: 800 24px/1 var(--display);
   text-transform: uppercase;

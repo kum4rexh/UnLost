@@ -309,15 +309,21 @@ export const ADMIN_PRESETS: AdminPreset[] = [
     tint: "#64e3ac",
     patch: {
       maintenanceMode: false,
+      maintenanceMessage: DEFAULT_SETTINGS.maintenanceMessage,
       allowNewReports: true,
       allowClaims: true,
       allowQrTags: true,
       bannerEnabled: false,
+      bannerText: DEFAULT_SETTINGS.bannerText,
       mapDefaultNight: false,
-      mapSunIntensity: 3.6,
-      mapMarkerColor: "#ff6a3d",
-      maxClaimAttempts: 3,
-      rateLimitReportsPerHour: 12,
+      mapShowLabels: DEFAULT_SETTINGS.mapShowLabels,
+      mapShowAreas: DEFAULT_SETTINGS.mapShowAreas,
+      mapSunIntensity: DEFAULT_SETTINGS.mapSunIntensity,
+      mapMarkerColor: DEFAULT_SETTINGS.mapMarkerColor,
+      maxClaimAttempts: DEFAULT_SETTINGS.maxClaimAttempts,
+      rateLimitReportsPerHour: DEFAULT_SETTINGS.rateLimitReportsPerHour,
+      matchPhotoThreshold: DEFAULT_SETTINGS.matchPhotoThreshold,
+      matchStrongThreshold: DEFAULT_SETTINGS.matchStrongThreshold,
     },
   },
   {
@@ -366,6 +372,31 @@ export const ADMIN_PRESETS: AdminPreset[] = [
     },
   },
 ];
+
+export function isPresetActive(preset: AdminPreset, settings: AppSettings): boolean {
+  return (Object.keys(preset.patch) as (keyof AppSettings)[]).every((key) => {
+    const target = preset.patch[key];
+    const current = settings[key];
+    if (typeof target === "string" && typeof current === "string") {
+      return target.trim().toLowerCase() === current.trim().toLowerCase();
+    }
+    return current === target;
+  });
+}
+
+/** Builds a patch that restores only the settings controlled by one preset (or all special presets) back to defaults. */
+export function getPresetResetPatch(presetId?: string): Partial<AppSettings> {
+  const targets = presetId
+    ? ADMIN_PRESETS.filter((p) => p.id === presetId)
+    : ADMIN_PRESETS.filter((p) => p.id !== "open-live");
+  const patch: Record<string, unknown> = {};
+  for (const preset of targets) {
+    for (const key of Object.keys(preset.patch) as (keyof AppSettings)[]) {
+      patch[key] = DEFAULT_SETTINGS[key];
+    }
+  }
+  return patch as Partial<AppSettings>;
+}
 
 export const DEFAULT_PUBLIC_CONFIG: PublicAppConfig = {
   settings: DEFAULT_SETTINGS,

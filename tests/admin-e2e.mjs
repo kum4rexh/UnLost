@@ -69,10 +69,17 @@ export async function checkAdmin(port) {
   assert.equal(cfg1.json.settings.mapPlaceTransforms.library.scale, 1.25);
   assert.equal(cfg1.json.settings.mapCustomObjects.length, 1);
 
-  // 6. Apply preset
+  // 6. Apply & turn off preset
   const preset = await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "apply-preset", presetId: "exam-rush" }) }, adminCookie);
   assert.equal(preset.status, 200);
-  assert.equal((await req("/api/config")).json.settings.rateLimitReportsPerHour, 30);
+  const afterExamRush = (await req("/api/config")).json.settings;
+  assert.equal(afterExamRush.rateLimitReportsPerHour, 30);
+  assert.equal(afterExamRush.bannerEnabled, true);
+  const clearPreset = await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "clear-preset", presetId: "exam-rush" }) }, adminCookie);
+  assert.equal(clearPreset.status, 200);
+  const afterClear = (await req("/api/config")).json.settings;
+  assert.equal(afterClear.rateLimitReportsPerHour, 12);
+  assert.equal(afterClear.bannerEnabled, false);
 
   // 7. Category & Zone lifecycle
   assert.equal((await req("/api/admin", { method: "POST", body: JSON.stringify({ action: "upsert-category", id: "e2e-wallet", label: "E2E Wallet", keywords: "wallet,purse" }) }, adminCookie)).status, 200);
