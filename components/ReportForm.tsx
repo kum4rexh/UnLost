@@ -70,6 +70,7 @@ export function ReportForm({ start, onClose, onDone }: {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (found && !photo) return setError("Take a live camera photo of the found item first.");
     if (!zones.length) return setError("Pick at least one place.");
     setError("");
     setBusy(photo ? "Reading the photo…" : "Reading your words…");
@@ -104,9 +105,10 @@ export function ReportForm({ start, onClose, onDone }: {
 
         <PhotoField
           key={kind}
-          label={found ? "Add a front photo" : "Add an old photo, if you have one"}
-          hint={found ? "Keep the detail only the owner would know out of the picture." : "No photo is fine. We compare your words with finders’ photos."}
+          label={found ? "Take a live photo" : "Add an old photo, if you have one"}
+          hint={found ? "Direct camera only — keep the detail only the owner would know out of the picture." : "No photo is fine. We compare your words with finders’ photos."}
           required={found}
+          cameraOnly={found}
           onChange={updatePhoto}
         />
 

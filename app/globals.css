@@ -623,6 +623,11 @@ html:has(dialog[open]) { overflow: hidden; }
 
 .photo-field { display: grid; gap: 12px; }
 .drop { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 116px; border-radius: 20px; border: 1.5px dashed rgba(239, 236, 228, 0.35); font-weight: 500; cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+.drop-btn { width: 100%; background: transparent; color: var(--bone); font: inherit; font-weight: 500; }
+.drop-btn:disabled { opacity: 0.6; cursor: wait; }
+.photo-camera { display: grid; gap: 12px; padding: 12px; border-radius: 20px; background: rgba(4, 12, 16, 0.72); border: 1px solid rgba(239, 236, 228, 0.16); }
+.photo-camera video { display: block; width: 100%; max-height: 360px; object-fit: cover; border-radius: 14px; background: #000; }
+.photo-camera-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
 .drop:hover, .drop:focus-within { border-color: var(--hot); background: rgba(255, 79, 36, 0.06); }
 .drop.has { min-height: 50px; }
 .drop input, .cam input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
