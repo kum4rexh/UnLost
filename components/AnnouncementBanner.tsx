@@ -15,6 +15,13 @@ interface AnnouncementBannerProps {
 const DISMISS_PREFIX = "unlost_banner_dismissed:";
 const noopSubscribe = () => () => {};
 
+const TONE_KICKER: Record<BannerTone, string> = {
+  accent: "Campus Notice",
+  amber: "Important Alert",
+  mint: "Status Update",
+  neutral: "Announcement",
+};
+
 export function AnnouncementBanner({
   text,
   tone,
@@ -79,6 +86,7 @@ export function AnnouncementBanner({
 
   const hasLink = Boolean(linkLabel?.trim() && linkUrl?.trim());
   const isExternal = Boolean(linkUrl && /^https?:\/\//i.test(linkUrl));
+  const kicker = TONE_KICKER[tone] ?? "Campus Notice";
 
   return (
     <div
@@ -88,30 +96,36 @@ export function AnnouncementBanner({
       className={`unlost-banner is-${placement} tone-${tone} ${preview ? "is-preview" : ""}`}
     >
       <div className="unlost-banner-in">
-        <span className="unlost-banner-dot" aria-hidden="true" />
-        <p className="unlost-banner-text">{trimmed}</p>
-        {hasLink && (
-          <a
-            className="unlost-banner-cta"
-            href={linkUrl}
-            {...(isExternal ? { target: "_blank", rel: "noreferrer" } : {})}
-          >
-            <span>{linkLabel}</span>
-            <i aria-hidden="true" />
-          </a>
-        )}
-        {!preview && (
-          <button
-            type="button"
-            className="unlost-banner-x"
-            aria-label="Dismiss announcement"
-            onClick={dismiss}
-          >
-            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
-          </button>
-        )}
+        <div className="unlost-banner-meta">
+          <span className="unlost-banner-kicker">{kicker}</span>
+          <p className="unlost-banner-text">{trimmed}</p>
+        </div>
+        <div className="unlost-banner-actions">
+          {hasLink && (
+            <a
+              className="unlost-banner-cta"
+              href={linkUrl}
+              {...(isExternal ? { target: "_blank", rel: "noreferrer" } : {})}
+            >
+              <span>{linkLabel}</span>
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </a>
+          )}
+          {!preview && (
+            <button
+              type="button"
+              className="unlost-banner-x"
+              aria-label="Dismiss announcement"
+              onClick={dismiss}
+            >
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
