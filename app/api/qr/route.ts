@@ -5,7 +5,7 @@ import { TAG_PRESETS, type TagView } from "../../../lib/campus";
 import { getAppConfig } from "../../../lib/config";
 import { ensureDb } from "../../../lib/ensure-db";
 import { checkRateLimit, clientIp } from "../../../lib/rate-limit";
-import { demoSignIn, fail, isAdmin, json, notify, randomFrom, viewer } from "../../../lib/server";
+import { demoSignIn, fail, isAdmin, json, notify, randomFrom, readJson, viewer } from "../../../lib/server";
 
 const visibleTag = () => demoSignIn() ? undefined : notInArray(qrTags.id, ["tag-kx-7f9a", "tag-kx-2b4d"]);
 
@@ -14,6 +14,9 @@ export async function GET(r: Request) {
   await ensureDb();
   const token = new URL(r.url).searchParams.get("token");
   if (token !== null) {
+    if (!(await checkRateLimit(`qr-view:${clientIp(r)}`, 60, 60_000))) {
+      return fail("Too many tag lookups. Wait a moment and try again.", 429);
+    }
     const tag = token ? await getDb().select().from(qrTags).where(and(visibleTag(), eq(qrTags.token, token))).get() : undefined;
     if (!tag) return fail("This tag isn’t registered.", 404);
     return json({ label: tag.active ? tag.label : "", tagCode: tag.tagCode, active: tag.active === 1 });
@@ -40,7 +43,8 @@ export async function GET(r: Request) {
 
 export async function POST(r: Request) {
   await ensureDb();
-  const body = (await r.json()) as { action?: string; label?: string; token?: string; location?: string };
+  const body = await readJson<{ action?: string; label?: string; labels?: unknown; token?: string; location?: string }>(r);
+  if (!body) return fail("Invalid request body.");
 
   const cfg = await getAppConfig();
   if (body.action === "alert") {
@@ -121,7 +125,8 @@ export async function PATCH(r: Request) {
   await ensureDb();
   const me = await viewer(r);
   if (!me) return fail("Sign in first.", 401);
-  const body = (await r.json()) as { id?: string; active?: boolean };
+  const body = await readJson<{ id?: string; active?: boolean }>(r);
+  if (!body) return fail("Invalid request body.");
   const done = await getDb()
     .update(qrTags)
     .set({ active: body.active ? 1 : 0 })

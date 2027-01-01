@@ -5,7 +5,7 @@ import { decodeVec, scoreMatch } from "../../../lib/clip-match";
 import { getAppConfig } from "../../../lib/config";
 import { ensureDb } from "../../../lib/ensure-db";
 import { checkRateLimit, clientIp } from "../../../lib/rate-limit";
-import { cardFields, visibleReport, fail, json, matchOptionsFromConfig, publicItem, viewer } from "../../../lib/server";
+import { cardFields, visibleReport, fail, json, matchOptionsFromConfig, publicItem, readJson, viewer } from "../../../lib/server";
 
 /** Lists cases, or ranks them when there are words, a CLIP text vector or a CLIP photo vector. */
 export async function POST(r: Request) {
@@ -15,7 +15,8 @@ export async function POST(r: Request) {
   if (!(await checkRateLimit(`search:${me || clientIp(r)}`, cfg.settings.rateLimitSearchesPerMin, 60_000))) {
     return fail("Slow down a bit — too many searches in a minute.", 429);
   }
-  const body = (await r.json()) as { q?: string; textVec?: string; photoVec?: string; zone?: string; kind?: string };
+  const body = await readJson<{ q?: string; textVec?: string; photoVec?: string; zone?: string; kind?: string }>(r);
+  if (!body) return fail("Invalid request body.");
   const q = (body.q ?? "").trim().slice(0, 200);
   const textVec = decodeVec(body.textVec ?? "");
   const photoVec = decodeVec(body.photoVec ?? "");

@@ -5,8 +5,8 @@ import { MAX_CLAIM_ATTEMPTS } from "../../../lib/campus";
 import { getAppConfig } from "../../../lib/config";
 import { ensureDb } from "../../../lib/ensure-db";
 import { checkRateLimit } from "../../../lib/rate-limit";
-import { readPhotoResponse, savePhoto } from "../../../lib/storage";
-import { visibleReport, fail, isAdmin, json, logEvent, notify, pickupCode, viewer } from "../../../lib/server";
+import { isValidJpegDataUrl, readPhotoResponse, savePhoto } from "../../../lib/storage";
+import { visibleReport, fail, isAdmin, json, logEvent, notify, pickupCode, readJson, viewer } from "../../../lib/server";
 
 const handoverFields = {
   id: reports.id, title: reports.title, kind: reports.kind, status: reports.status,
@@ -40,7 +40,8 @@ export async function POST(r: Request) {
     return fail(cfg.settings.maintenanceMode ? cfg.settings.maintenanceMessage : "Claims are temporarily paused.", 503);
   }
   const maxAttempts = cfg.settings.maxClaimAttempts || MAX_CLAIM_ATTEMPTS;
-  const body = (await r.json()) as { reportId?: string; answer?: string; lostReportId?: string; action?: string; pickupPoint?: string };
+  const body = await readJson<{ reportId?: string; answer?: string; lostReportId?: string; action?: string; pickupPoint?: string }>(r);
+  if (!body) return fail("Invalid request body.");
   const direct = body.action === "found";
   const point = direct ? String(body.pickupPoint ?? "").trim().slice(0, 160) : "";
   if (direct && !point) return fail("Enter a pickup point.");
@@ -123,6 +124,9 @@ export async function PATCH(r: Request) {
         (direct && body.action === "request-photo")) return fail("You can’t do that on this case.", 403);
 
     if (body.action === "check-code") {
+      if (!(await checkRateLimit(`check-code:${claim.id}`, 10, 600_000))) {
+        return fail("Too many code attempts on this claim. Wait 10 minutes and try again.", 429);
+      }
       const entered = String(body.code ?? "").trim().toUpperCase();
       if (claim.codeChecked || claim.codeUsed) return fail("Rejected. That code has already been used.", 409);
       if (claim.status !== "Approved") return fail("Approve this claim first.", 409);
@@ -173,7 +177,7 @@ export async function PATCH(r: Request) {
   if (body.action === "add-photo") {
     const photo = String(body.photo ?? "");
     if (claim.status !== "NeedsPhoto") return fail("The finder hasn’t asked for a photo.", 409);
-    if (photo.length > 600_000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo)) return fail("That photo didn’t work. Try another one.");
+    if (!isValidJpegDataUrl(photo)) return fail("That photo didn’t work. Try another one.");
     const storedEvidence = await savePhoto("evidence", claim.id, photo);
     if (!await change({ evidence: storedEvidence, status: "Pending" })) return stale();
     await tell(report.email, "claim", `Older photo added for ${report.title}`, "Compare it with the item and decide.");

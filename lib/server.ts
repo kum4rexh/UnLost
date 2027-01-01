@@ -40,6 +40,17 @@ export const fail = (error: string, status = 400) =>
   Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 export const json = (data: unknown) => Response.json(data, { headers: { "Cache-Control": "no-store" } });
 
+/** Safely reads a JSON object request body, returning null for malformed or non-object payloads. */
+export async function readJson<T extends Record<string, unknown> = Record<string, unknown>>(r: Request): Promise<T | null> {
+  try {
+    const parsed: unknown = await r.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    return parsed as T;
+  } catch {
+    return null;
+  }
+}
+
 /** Test accounts exist only on the local dev server, and only until Firebase is set up. */
 export const demoSignIn = () => import.meta.env.DEV && import.meta.env.VITE_CAMPUSFIX_TEST === "1" && !firebaseReady;
 export const canMail = () => Boolean(env.RESEND_API_KEY && env.MAIL_FROM);

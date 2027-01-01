@@ -8,10 +8,8 @@ import { getAppConfig } from "../../../lib/config";
 import { resolveZoneLabel } from "../../../lib/config-shared";
 import { ensureDb } from "../../../lib/ensure-db";
 import { checkRateLimit } from "../../../lib/rate-limit";
-import { deletePhoto, readPhotoResponse, savePhoto } from "../../../lib/storage";
-import { cardFields, visibleReport, fail, isAdmin, json, logEvent, matchNewReport, notify, publicItem, viewer } from "../../../lib/server";
-
-const JPEG = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+import { deletePhoto, isValidJpegDataUrl, readPhotoResponse, savePhoto } from "../../../lib/storage";
+import { cardFields, visibleReport, fail, isAdmin, json, logEvent, matchNewReport, notify, publicItem, readJson, viewer } from "../../../lib/server";
 
 /** ?photo=id streams a front photo; ?mine=1 lists the viewer's reports; ?id= opens one case. */
 export async function GET(r: Request) {
@@ -135,7 +133,8 @@ export async function POST(r: Request) {
     return fail("You’ve posted a lot of reports this hour. Try again shortly.", 429);
   }
 
-  const b = (await r.json()) as Record<string, unknown>;
+  const b = await readJson(r);
+  if (!b) return fail("Invalid request body.");
   const text = (k: string, max: number) => String(b[k] ?? "").trim().slice(0, max);
   const kind = b.kind === "Lost" ? "Lost" : "Found";
   const title = text("title", 80);
@@ -154,7 +153,7 @@ export async function POST(r: Request) {
   if (!/^\d{4}-\d\d-\d\d$/.test(date) || !timeApprox) return fail("Add the date and rough time.");
   if (kind === "Found" && !hiddenClue) return fail("Add one hidden detail so you can check who really owns it.");
   if (kind === "Found" && !photo) return fail("Add a front photo of the item.");
-  if (photo && (photo.length > 600_000 || !JPEG.test(photo))) return fail("That photo didn’t work. Try another one.");
+  if (photo && !isValidJpegDataUrl(photo)) return fail("That photo didn’t work. Try another one.");
   const vec = (k: string) => (decodeVec(String(b[k] ?? "")) ? String(b[k]) : "");
 
   const [number] = await getDb().update(caseCounter)
@@ -194,7 +193,8 @@ export async function POST(r: Request) {
 export async function PATCH(r: Request) {
   await ensureDb();
   const me = await viewer(r);
-  const body = (await r.json()) as { id?: string; deskLocation?: string };
+  const body = await readJson<{ id?: string; deskLocation?: string }>(r);
+  if (!body) return fail("Invalid request body.");
   const where = String(body.deskLocation ?? "").trim().slice(0, 160);
   if (!body.id || !where) return fail("Say where the item is now.");
   const row = await getDb().select(cardFields).from(reports).where(and(visibleReport(), eq(reports.id, body.id))).get();

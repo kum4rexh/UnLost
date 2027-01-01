@@ -27,15 +27,26 @@ export function apiPath(url: string) {
   return "/api/admin/sandbox?" + parsed.searchParams;
 }
 
-/** JSON request that throws the server's own message on failure. */
-export async function api<T = { ok: true; message?: string }>(url: string, method = "GET", body?: unknown): Promise<T> {
-  const res = await fetch(apiPath(url), {
-    method,
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  }).catch(() => {
+/** JSON request with a timeout that throws the server's own message on failure. */
+export async function api<T = { ok: true; message?: string }>(url: string, method = "GET", body?: unknown, timeoutMs = 20_000): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let res: Response;
+  try {
+    res = await fetch(apiPath(url), {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "AbortError") {
+      throw new Error("Request timed out. Check your connection and try again.");
+    }
     throw new Error("Can’t reach UnLost. Check your connection and try again.");
-  });
+  } finally {
+    clearTimeout(timer);
+  }
   if (res.status === 204) return undefined as T;
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) throw new Error(data.error || "Something went wrong. Try again.");

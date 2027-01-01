@@ -2,6 +2,25 @@ import { testContext } from "./test-context";
 import { env } from "cloudflare:workers";
 
 const R2_PREFIX = "r2:";
+const JPEG_DATA_URL = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+
+/** Validates data URL shape, size cap, and real JPEG SOI magic bytes (FF D8 FF). */
+export function isValidJpegDataUrl(dataUrl: string, maxChars = 600_000): boolean {
+  if (!dataUrl || dataUrl.length > maxChars || !JPEG_DATA_URL.test(dataUrl)) return false;
+  const b64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+  if (b64.length < 16) return false;
+  try {
+    const head = atob(b64.slice(0, 8));
+    return (
+      head.length >= 3 &&
+      head.charCodeAt(0) === 0xff &&
+      head.charCodeAt(1) === 0xd8 &&
+      head.charCodeAt(2) === 0xff
+    );
+  } catch {
+    return false;
+  }
+}
 
 function dataUrlToBytes(dataUrl: string): Uint8Array<ArrayBuffer> {
   const b64 = dataUrl.split(",")[1] ?? "";

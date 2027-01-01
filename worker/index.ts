@@ -4,7 +4,7 @@ import { runLifecycle } from "../lib/lifecycle";
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const MAX_API_BODY_BYTES = 1_200_000;
 
-function buildCsp(isHttps: boolean): string {
+function buildCsp(isHttps: boolean, isAdminPath: boolean): string {
   const directives = [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://apis.google.com https://www.gstatic.com https://ssl.gstatic.com",
@@ -17,34 +17,40 @@ function buildCsp(isHttps: boolean): string {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'self'",
+    isAdminPath ? "frame-ancestors 'none'" : "frame-ancestors 'self'",
   ];
   if (isHttps) directives.push("upgrade-insecure-requests");
   return directives.join("; ");
 }
 
 function applySecurityHeaders(response: Response, url: URL): Response {
+  const isApi = url.pathname.startsWith("/api/");
+  const isAdminPath = url.pathname.startsWith("/admin");
   const headers = new Headers(response.headers);
   headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("X-Permitted-Cross-Domain-Policies", "none");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  headers.set("X-Frame-Options", "SAMEORIGIN");
+  headers.set("X-Frame-Options", isAdminPath || isApi ? "DENY" : "SAMEORIGIN");
   headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
   headers.set("Permissions-Policy", "camera=(self), microphone=(), geolocation=(), payment=(), usb=()");
+  if (isApi || isAdminPath) {
+    headers.set("Cross-Origin-Resource-Policy", "same-origin");
+  }
   if (url.protocol === "https:") {
     headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
-  if (url.pathname.startsWith("/api/")) {
+  if (isApi) {
     headers.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
   } else {
     const ct = headers.get("content-type") ?? "";
     if (!ct || ct.includes("text/html")) {
-      headers.set("Content-Security-Policy", buildCsp(url.protocol === "https:"));
+      headers.set("Content-Security-Policy", buildCsp(url.protocol === "https:", isAdminPath));
     }
   }
-  if (url.pathname.startsWith("/admin") || url.pathname.startsWith("/api/") || url.pathname.startsWith("/t/")) {
+  if (isAdminPath || isApi || url.pathname.startsWith("/t/")) {
     headers.set("X-Robots-Tag", "noindex, nofollow");
   }
-  if (url.pathname.startsWith("/api/") && !headers.has("Cache-Control")) {
+  if (isApi && !headers.has("Cache-Control")) {
     headers.set("Cache-Control", "no-store");
   }
   return new Response(response.body, {
@@ -141,8 +147,16 @@ const worker = {
       req = checked.request;
     }
 
-    const res = await handler.fetch(req, env, ctx);
-    return applySecurityHeaders(res, url);
+    try {
+      const res = await handler.fetch(req, env, ctx);
+      return applySecurityHeaders(res, url);
+    } catch (err) {
+      console.error("[worker] unhandled error:", url.pathname, err instanceof Error ? err.message : "unknown");
+      const fallback = url.pathname.startsWith("/api/")
+        ? Response.json({ error: "Something went wrong. Please try again." }, { status: 500 })
+        : new Response("Something went wrong. Please refresh and try again.", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      return applySecurityHeaders(fallback, url);
+    }
   },
 
   async scheduled(_controller: ScheduledController, _env: Cloudflare.Env, ctx: ExecutionContext) {

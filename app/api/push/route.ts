@@ -5,7 +5,7 @@ import { pushSubscriptions } from "../../../db/schema";
 import { ensureDb } from "../../../lib/ensure-db";
 import { canPush, isAllowedPushEndpoint } from "../../../lib/push";
 import { checkRateLimit } from "../../../lib/rate-limit";
-import { fail, json, viewer } from "../../../lib/server";
+import { fail, json, readJson, viewer } from "../../../lib/server";
 
 /** Returns whether Web Push is configured and the public VAPID key needed by PushManager.subscribe(). */
 export async function GET() {
@@ -19,7 +19,8 @@ export async function POST(r: Request) {
   if (!(await checkRateLimit(`push:${me}`, 10, 60_000))) {
     return fail("Too many alert setup requests. Wait a minute and try again.", 429);
   }
-  const body = (await r.json()) as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
+  const body = await readJson<{ endpoint?: string; keys?: { p256dh?: string; auth?: string } }>(r);
+  if (!body) return fail("Invalid request body.");
   const endpoint = String(body.endpoint ?? "").trim();
   const p256dh = String(body.keys?.p256dh ?? "").trim();
   const auth = String(body.keys?.auth ?? "").trim();

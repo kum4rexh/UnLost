@@ -4,7 +4,7 @@ import { pilotCases, reports, surveys } from "../../../db/schema";
 import { RECOVERY } from "../../../lib/campus";
 import { cosine, decodeVec, keywordScore } from "../../../lib/clip-match";
 import { ensureDb } from "../../../lib/ensure-db";
-import { demoSignIn, fail, isAdmin, json, sha256, viewer } from "../../../lib/server";
+import { demoSignIn, fail, isAdmin, json, readJson, sha256, viewer } from "../../../lib/server";
 
 export async function GET(r: Request) {
   if (!demoSignIn()) return fail("Page unavailable", 404);
@@ -30,7 +30,8 @@ export async function POST(r: Request) {
   await ensureDb();
   const me = await viewer(r);
   if (!me) return fail("Sign in with your institute Google account first.", 401);
-  const b = (await r.json()) as Record<string, unknown>;
+  const b = await readJson(r);
+  if (!b) return fail("Invalid request body.");
 
   if (b.action === "survey") {
     const item = String(b.item ?? "").trim().slice(0, 80);
