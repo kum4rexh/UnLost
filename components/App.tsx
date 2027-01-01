@@ -5,17 +5,17 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { DEMO_ACCOUNTS, INSTITUTE_EMAIL, type Note } from "../lib/campus";
 import { TestBar, exitTest } from "./TestMode";
 import { api, messageOf, testActor, useLoad } from "../lib/client";
-import { DEFAULT_PUBLIC_CONFIG, getSiteTheme, type PublicAppConfig } from "../lib/config-shared";
+import { DEFAULT_PUBLIC_CONFIG, THEME_CSS_KEYS, buildThemeCssVars, type PublicAppConfig } from "../lib/config-shared";
 import { firebaseConfig, firebaseReady } from "../lib/firebase-config";
 import { Ctx, type AppState, type Session } from "./app-context";
 import { Dialog } from "./Dialog";
 import { Icon } from "./Icons";
 import { MaintenanceScreen } from "./MaintenanceScreen";
 
-export function AppProvider({ children }: { children: ReactNode }) {
+export function AppProvider({ children, initialConfig = DEFAULT_PUBLIC_CONFIG }: { children: ReactNode; initialConfig?: PublicAppConfig }) {
   const pathname = usePathname() || "/";
   const [session, setSession] = useState<Session>({ email: "", team: false, demo: false, student: null });
-  const [config, setConfig] = useState<PublicAppConfig>(DEFAULT_PUBLIC_CONFIG);
+  const [config, setConfig] = useState<PublicAppConfig>(initialConfig);
   const [ready, setReady] = useState(false);
   const [notes, setNotes] = useState<Note[]>([]);
   const [signIn, setSignIn] = useState(false);
@@ -171,30 +171,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     if (pathname.startsWith("/admin")) {
       root.removeAttribute("data-theme");
-      for (const k of ["--ink", "--night", "--deep", "--petrol", "--hero-mid", "--bone", "--mute", "--hot", "--hot-hi", "--hot-text", "--glow-hot", "--glow-soft", "--hot-soft", "--hot-border"]) {
-        root.style.removeProperty(k);
-      }
+      for (const k of THEME_CSS_KEYS) root.style.removeProperty(k);
+      const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+      if (meta) meta.content = "#061014";
       return;
     }
-    const t = getSiteTheme(config.settings.theme);
-    const accent = /^#[0-9a-f]{6}$/i.test(config.settings.accentOverride ?? "") ? config.settings.accentOverride : "";
-    root.setAttribute("data-theme", t.id);
-    root.style.setProperty("--ink", t.ink);
-    root.style.setProperty("--night", t.night);
-    root.style.setProperty("--deep", t.deep);
-    root.style.setProperty("--petrol", t.mid);
-    root.style.setProperty("--hero-mid", t.mid);
-    root.style.setProperty("--bone", t.bone);
-    root.style.setProperty("--mute", t.mute);
-    root.style.setProperty("--hot", accent || t.hot);
-    root.style.setProperty("--hot-hi", accent ? `color-mix(in srgb, ${accent} 80%, white)` : t.hotHi);
-    root.style.setProperty("--hot-text", t.hotText);
-    root.style.setProperty("--glow-hot", accent ? `color-mix(in srgb, ${accent} 32%, transparent)` : t.glowHot);
-    root.style.setProperty("--glow-soft", t.glowSoft);
-    root.style.setProperty("--hot-soft", accent ? `color-mix(in srgb, ${accent} 14%, transparent)` : t.hotSoft);
-    root.style.setProperty("--hot-border", accent ? `color-mix(in srgb, ${accent} 40%, transparent)` : t.hotBorder);
+    const { theme, vars } = buildThemeCssVars(config.settings.theme, config.settings.accentOverride);
+    root.setAttribute("data-theme", theme.id);
+    for (const k of THEME_CSS_KEYS) root.style.setProperty(k, vars[k]);
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (meta) meta.content = t.ink;
+    if (meta) meta.content = theme.ink;
   }, [config.settings.theme, config.settings.accentOverride, pathname]);
 
   useEffect(() => {

@@ -199,6 +199,50 @@ export const SITE_THEMES: readonly SiteThemeDef[] = [
 export const getSiteTheme = (id?: string): SiteThemeDef =>
   SITE_THEMES.find((t) => t.id === id) ?? SITE_THEMES[0];
 
+export const THEME_CSS_KEYS = [
+  "--ink",
+  "--night",
+  "--deep",
+  "--petrol",
+  "--hero-mid",
+  "--bone",
+  "--mute",
+  "--hot",
+  "--hot-hi",
+  "--hot-text",
+  "--glow-hot",
+  "--glow-soft",
+  "--hot-soft",
+  "--hot-border",
+] as const;
+
+export function buildThemeCssVars(themeId?: string, accentOverride?: string): {
+  theme: SiteThemeDef;
+  vars: Record<(typeof THEME_CSS_KEYS)[number], string>;
+} {
+  const t = getSiteTheme(themeId);
+  const accent = /^#[0-9a-f]{6}$/i.test(accentOverride ?? "") ? (accentOverride as string) : "";
+  return {
+    theme: t,
+    vars: {
+      "--ink": t.ink,
+      "--night": t.night,
+      "--deep": t.deep,
+      "--petrol": t.mid,
+      "--hero-mid": t.mid,
+      "--bone": t.bone,
+      "--mute": t.mute,
+      "--hot": accent || t.hot,
+      "--hot-hi": accent ? `color-mix(in srgb, ${accent} 80%, white)` : t.hotHi,
+      "--hot-text": t.hotText,
+      "--glow-hot": accent ? `color-mix(in srgb, ${accent} 32%, transparent)` : t.glowHot,
+      "--glow-soft": t.glowSoft,
+      "--hot-soft": accent ? `color-mix(in srgb, ${accent} 14%, transparent)` : t.hotSoft,
+      "--hot-border": accent ? `color-mix(in srgb, ${accent} 40%, transparent)` : t.hotBorder,
+    },
+  };
+}
+
 export type BannerTone = "accent" | "amber" | "mint" | "neutral";
 export type BannerPlacement = "hero" | "top";
 
