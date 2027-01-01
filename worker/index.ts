@@ -79,6 +79,41 @@ function checkEdgeGuards(request: Request, url: URL): Response | null {
   return null;
 }
 
+async function enforceBodyLimit(request: Request): Promise<{ request: Request; blocked: Response | null }> {
+  const hasLen = request.headers.has("content-length");
+  if (hasLen || !request.body) return { request, blocked: null };
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_API_BODY_BYTES) {
+      await reader.cancel().catch(() => null);
+      return {
+        request,
+        blocked: Response.json({ error: "Request payload too large." }, { status: 413 }),
+      };
+    }
+    chunks.push(value);
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    merged.set(c, offset);
+    offset += c.byteLength;
+  }
+  return {
+    request: new Request(request.url, {
+      method: request.method,
+      headers: request.headers,
+      body: merged,
+    }),
+    blocked: null,
+  };
+}
+
 const worker = {
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext) {
     // Serve Firebase popup helpers on our origin without forwarding session cookies.
@@ -99,7 +134,14 @@ const worker = {
     const blocked = checkEdgeGuards(request, url);
     if (blocked) return applySecurityHeaders(blocked, url);
 
-    const res = await handler.fetch(request, env, ctx);
+    let req = request;
+    if (url.pathname.startsWith("/api/") && MUTATING_METHODS.has(request.method)) {
+      const checked = await enforceBodyLimit(request);
+      if (checked.blocked) return applySecurityHeaders(checked.blocked, url);
+      req = checked.request;
+    }
+
+    const res = await handler.fetch(req, env, ctx);
     return applySecurityHeaders(res, url);
   },
 

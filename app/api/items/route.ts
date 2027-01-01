@@ -218,17 +218,25 @@ export async function DELETE(r: Request) {
   const me = await viewer(r);
   if (!me) return fail("Sign in first.", 401);
   const id = new URL(r.url).searchParams.get("id") ?? "";
-  const gone = await getDb().delete(reports).where(and(eq(reports.id, id), eq(reports.email, me))).returning({ id: reports.id, photo: reports.photo });
-  if (!gone.length) return fail("Only the person who posted this can remove it.", 403);
-  const evRows = await getDb().select({ evidence: claims.evidence }).from(claims).where(eq(claims.reportId, id));
-  await getDb().batch([
-    getDb().delete(claims).where(eq(claims.reportId, id)),
-    getDb().update(claims).set({ lostReportId: "" }).where(eq(claims.lostReportId, id)),
-    getDb().delete(events).where(eq(events.reportId, id)),
-    getDb().delete(notifications).where(or(eq(notifications.reportId, id), eq(notifications.forReport, id))),
+  const db = getDb();
+  const owned = await db
+    .select({ id: reports.id, photo: reports.photo })
+    .from(reports)
+    .where(and(eq(reports.id, id), eq(reports.email, me)))
+    .get();
+  if (!owned) return fail("Only the person who posted this can remove it.", 403);
+  const evRows = await db.select({ evidence: claims.evidence }).from(claims).where(eq(claims.reportId, id));
+  const stillOwner = sql`EXISTS (SELECT 1 FROM reports WHERE id = ${id} AND email = ${me})`;
+  const [, , , , deleted] = await db.batch([
+    db.delete(claims).where(and(eq(claims.reportId, id), stillOwner)),
+    db.update(claims).set({ lostReportId: "" }).where(and(eq(claims.lostReportId, id), stillOwner)),
+    db.delete(events).where(and(eq(events.reportId, id), stillOwner)),
+    db.delete(notifications).where(and(or(eq(notifications.reportId, id), eq(notifications.forReport, id)), stillOwner)),
+    db.delete(reports).where(and(eq(reports.id, id), eq(reports.email, me))).returning({ id: reports.id }),
   ]);
+  if (!deleted.length) return fail("Only the person who posted this can remove it.", 403);
   await Promise.allSettled([
-    deletePhoto(gone[0].photo),
+    deletePhoto(owned.photo),
     ...evRows.map((e) => deletePhoto(e.evidence)),
   ]);
   return new Response(null, { status: 204 });

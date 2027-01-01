@@ -5,6 +5,34 @@ import { pushSubscriptions } from "../db/schema";
 
 export const canPush = () => Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && env.VAPID_SUBJECT);
 
+const ALLOWED_PUSH_EXACT = new Set([
+  "fcm.googleapis.com",
+  "android.googleapis.com",
+  "updates.push.services.mozilla.com",
+  "updates-autopush.stage.mozaws.net",
+  "push.apple.com",
+]);
+
+const ALLOWED_PUSH_SUFFIXES = [
+  ".push.apple.com",
+  ".notify.windows.com",
+  ".push.samsungosp.com",
+];
+
+/** Restricts Web Push delivery to official browser push services to prevent SSRF. */
+export function isAllowedPushEndpoint(raw: string): boolean {
+  if (!raw || raw.length > 1024) return false;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" || url.username || url.password || url.port) return false;
+  const host = url.hostname.toLowerCase();
+  return ALLOWED_PUSH_EXACT.has(host) || ALLOWED_PUSH_SUFFIXES.some((s) => host.endsWith(s));
+}
+
 const b64url = (bytes: ArrayBuffer | Uint8Array): string => {
   const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   let s = "";
@@ -108,6 +136,10 @@ export async function sendPushBatch(messages: PushMessage[]): Promise<void> {
         const bodyBytes = enc.encode(JSON.stringify({ title: msg.title, body: msg.body, url: msg.url || "/desk" }));
         await Promise.allSettled(
           subs.map(async (sub) => {
+            if (!isAllowedPushEndpoint(sub.endpoint)) {
+              await db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, sub.endpoint));
+              return;
+            }
             const origin = new URL(sub.endpoint).origin;
             const [jwt, encrypted] = await Promise.all([
               createVapidJwt(origin),

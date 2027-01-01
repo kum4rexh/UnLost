@@ -143,7 +143,11 @@ export async function GET(r: Request) {
       category: reports.category, place: reports.place, date: reports.date, timeApprox: reports.timeApprox,
       email: reports.email, deskLocation: reports.deskLocation, created: reports.created,
     }).from(reports).orderBy(desc(reports.created));
-    const esc = (v: unknown) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+    const esc = (v: unknown) => {
+      const s = String(v ?? "");
+      const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${safe.replaceAll('"', '""')}"`;
+    };
     const header = ["caseCode", "kind", "status", "title", "category", "place", "date", "timeApprox", "email", "deskLocation", "createdAt"].join(",");
     const lines = repRows.map((x) => [
       x.caseCode, x.kind, x.status, x.title, x.category, x.place, x.date, x.timeApprox, x.email, x.deskLocation, new Date(x.created).toISOString(),
@@ -378,7 +382,7 @@ export async function POST(r: Request) {
       await logAudit(me, "bulk-delete", `Deleted ${removed} selected reports`);
       return json({ ok: true, removed });
     }
-    if (["Open", "At desk", "Returned"].includes(op)) {
+    if (["Open", "At desk", "Returned", "Archived"].includes(op)) {
       await db.update(reports).set({ status: op }).where(inArray(reports.id, ids));
       await logAudit(me, "bulk-status", `Set ${ids.length} reports to ${op}`);
       return json({ ok: true, updated: ids.length });
@@ -500,7 +504,7 @@ export async function POST(r: Request) {
     const status = String(b.status ?? "");
     if (!id) return fail("Missing report ID.");
     const set: Partial<typeof reports.$inferInsert> = {};
-    if (["Open", "At desk", "Returned"].includes(status)) set.status = status;
+    if (["Open", "At desk", "Returned", "Archived"].includes(status)) set.status = status;
     if (typeof b.title === "string" && b.title.trim()) set.title = b.title.trim().slice(0, 80);
     if (typeof b.details === "string") set.details = b.details.trim().slice(0, 600);
     if (typeof b.place === "string" && b.place.trim()) set.place = b.place.trim().slice(0, 80);

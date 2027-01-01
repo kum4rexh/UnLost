@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { pushSubscriptions } from "../../../db/schema";
 import { ensureDb } from "../../../lib/ensure-db";
-import { canPush } from "../../../lib/push";
+import { canPush, isAllowedPushEndpoint } from "../../../lib/push";
 import { checkRateLimit } from "../../../lib/rate-limit";
 import { fail, json, viewer } from "../../../lib/server";
 
@@ -23,7 +23,7 @@ export async function POST(r: Request) {
   const endpoint = String(body.endpoint ?? "").trim();
   const p256dh = String(body.keys?.p256dh ?? "").trim();
   const auth = String(body.keys?.auth ?? "").trim();
-  if (!endpoint.startsWith("https://") || !p256dh || !auth) {
+  if (!isAllowedPushEndpoint(endpoint) || !p256dh || !auth) {
     return fail("That notification subscription looked invalid.");
   }
   await getDb()
