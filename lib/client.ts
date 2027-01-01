@@ -13,6 +13,8 @@ export function useLoad(load: () => unknown, key?: unknown) {
 let currentActor: string | undefined;
 export function testActor() {
   if (typeof window === "undefined") return "";
+  // Always use the real admin session on /admin instead of any lingering Test Mode actor.
+  if (window.location.pathname.startsWith("/admin")) return "";
   if (currentActor !== undefined) return currentActor;
   try { currentActor = sessionStorage.getItem("unlost-test") || ""; } catch { currentActor = ""; }
   return currentActor;

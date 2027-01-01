@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useCallback, useState } from "react";
 import { api, messageOf, testActor, useLoad } from "../lib/client";
 import { testAccounts } from "../lib/test-accounts";
@@ -75,10 +76,11 @@ export function TestLauncher({ disabled, onSandboxChanged }: { disabled: boolean
 }
 
 export function TestBar() {
+  const pathname = usePathname() || "/";
   const [actor, setActor] = useState("");
   const [resetting, setResetting] = useState(false);
   useLoad(useCallback(() => setActor(testActor()), []));
-  if (!actor) return null;
+  if (!actor || pathname.startsWith("/admin")) return null;
   async function resetInBar() {
     if (!window.confirm("Reset ALL test mode data (reports, claims, QR tags, alerts, stamps)? Live data is never touched.")) return;
     setResetting(true);

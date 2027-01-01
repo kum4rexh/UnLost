@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { env, waitUntil } from "cloudflare:workers";
 import { desc, eq, inArray, or, sql } from "drizzle-orm";
 import { getDb } from "../../../db";
 import {
@@ -33,7 +33,7 @@ import { ADMIN_PRESETS, getPresetResetPatch, slugId, type AppSettings } from "..
 import { ensureDb } from "../../../lib/ensure-db";
 import { firebaseReady } from "../../../lib/firebase-config";
 import { runLifecycle } from "../../../lib/lifecycle";
-import { canPush } from "../../../lib/push";
+import { canPush, sendPushBatch } from "../../../lib/push";
 import { checkRateLimit } from "../../../lib/rate-limit";
 import { getSandboxCounts, resetSandboxData, seedSandboxSamples } from "../../../lib/sandbox-ops";
 import { canMail, COOKIE, demoSignIn, fail, getAdminEmails, isAdmin, json, notify, randomFrom, sha256, viewer } from "../../../lib/server";
@@ -567,6 +567,55 @@ export async function POST(r: Request) {
     }
     await logAudit(me, "send-test-alert", `Sent "${title}" to ${recipients.join(", ")}`);
     return json({ ok: true, sentTo: recipients });
+  }
+
+  if (action === "broadcast-alert") {
+    if (b.confirm !== true) return fail("Confirmation required before sending a campus broadcast.", 400);
+    if (!(await checkRateLimit(`broadcast:${me}`, 5, 3_600_000))) {
+      return fail("Broadcast limit reached (5 per hour). Wait before sending another.", 429);
+    }
+    const audience = b.audience === "all-users" ? "all-users" : "open-reports";
+    const title = String(b.title ?? "").trim().slice(0, 80);
+    const bodyText = String(b.body ?? "").trim().slice(0, 200);
+    if (!title || !bodyText) return fail("Enter both a broadcast title and message.");
+
+    const rawRows = audience === "all-users"
+      ? await db.select({ email: users.email }).from(users).limit(500)
+      : await db
+          .select({ email: reports.email })
+          .from(reports)
+          .where(inArray(reports.status, ["Open", "At desk"]))
+          .limit(500);
+    const recipients = [...new Set(rawRows.map((x) => x.email.trim().toLowerCase()).filter((e) => INSTITUTE_EMAIL.test(e)))];
+    if (!recipients.length) {
+      return fail(audience === "all-users" ? "No signed-in campus users found." : "No users with open reports right now.", 404);
+    }
+    const now = Date.now();
+    // Chunk multi-row inserts so large broadcasts stay well under D1 parameter limits.
+    const chunkSize = 50;
+    for (let i = 0; i < recipients.length; i += chunkSize) {
+      const slice = recipients.slice(i, i + chunkSize);
+      await db.insert(notifications).values(
+        slice.map((email) => ({
+          id: crypto.randomUUID(),
+          email,
+          kind: "tag" as const,
+          title,
+          body: bodyText,
+          reportId: "",
+          forReport: "",
+          read: 0,
+          created: now,
+        }))
+      );
+    }
+    if (canPush()) {
+      waitUntil(
+        sendPushBatch(recipients.map((email) => ({ email, title, body: bodyText, url: "/desk" }))).catch(() => null)
+      );
+    }
+    await logAudit(me, "broadcast-alert", `Broadcast "${title}" to ${recipients.length} users (${audience})`);
+    return json({ ok: true, count: recipients.length, audience });
   }
 
   if (action === "seed-test-data") {

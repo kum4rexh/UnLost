@@ -124,6 +124,10 @@ export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigCh
   const [alertTarget, setAlertTarget] = useState("me");
   const [alertTitle, setAlertTitle] = useState("UnLost admin test");
   const [alertBody, setAlertBody] = useState("Push & in-app alert pipeline is live.");
+  const [bcAudience, setBcAudience] = useState<"open-reports" | "all-users">("open-reports");
+  const [bcTitle, setBcTitle] = useState("");
+  const [bcBody, setBcBody] = useState("");
+  const [bcArmed, setBcArmed] = useState(false);
 
   // Settings draft & global dirty tracking
   const [draft, setDraft] = useState<AppSettings | null>(null);
@@ -1146,6 +1150,57 @@ export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigCh
               <label className="adm-field">Message<input value={alertBody} onChange={(e) => setAlertBody(e.target.value)} /></label>
               <div>
                 <button className="adm-btn primary" disabled={busy} onClick={() => void act({ action: "send-test-alert", target: alertTarget, title: alertTitle, body: alertBody }, "Alert dispatched live")}>Send test alert</button>
+              </div>
+            </section>
+
+            <section className="adm-card">
+              <div className="adm-card-head">
+                <h2>Campus Broadcast Alert</h2>
+                <p className="sub">Send a one-time notice (in-app inbox + Web Push) to students with open reports or all signed-in campus users. Limited to 5 broadcasts/hour.</p>
+              </div>
+              <div className="adm-grid-2">
+                <label className="adm-field">Audience
+                  <select value={bcAudience} onChange={(e) => { setBcAudience(e.target.value === "all-users" ? "all-users" : "open-reports"); setBcArmed(false); }}>
+                    <option value="open-reports">Students with open reports</option>
+                    <option value="all-users">All signed-in users ({data.users.length})</option>
+                  </select>
+                </label>
+                <label className="adm-field">Title<input value={bcTitle} maxLength={80} placeholder="e.g. Lost &amp; Found desk closed Sunday" onChange={(e) => { setBcTitle(e.target.value); setBcArmed(false); }} /></label>
+              </div>
+              <label className="adm-field">Message<input value={bcBody} maxLength={200} placeholder="Short campus notice sent to selected recipients…" onChange={(e) => { setBcBody(e.target.value); setBcArmed(false); }} /></label>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                <button
+                  type="button"
+                  className={bcArmed ? "adm-btn danger" : "adm-btn primary"}
+                  disabled={busy || !bcTitle.trim() || !bcBody.trim()}
+                  onClick={async () => {
+                    if (!bcArmed) { setBcArmed(true); return; }
+                    setBcArmed(false);
+                    setBusy(true);
+                    try {
+                      const res = await api<{ ok: true; count: number }>("/api/admin", "POST", {
+                        action: "broadcast-alert",
+                        audience: bcAudience,
+                        title: bcTitle.trim(),
+                        body: bcBody.trim(),
+                        confirm: true,
+                      });
+                      setBcTitle("");
+                      setBcBody("");
+                      await load();
+                      toast(`Broadcast sent to ${res.count} ${res.count === 1 ? "user" : "users"}`);
+                    } catch (e) {
+                      toast(messageOf(e));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  {bcArmed ? `Confirm send to ${bcAudience === "all-users" ? "all users" : "open-report users"}?` : "Send broadcast"}
+                </button>
+                {bcArmed && !busy && (
+                  <button type="button" className="adm-btn" onClick={() => setBcArmed(false)}>Cancel</button>
+                )}
               </div>
             </section>
 
