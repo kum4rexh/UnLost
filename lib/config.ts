@@ -6,9 +6,12 @@ import {
   DEFAULT_SETTINGS,
   PLACE_GROUPS,
   SITE_THEMES,
+  safeBannerUrl,
   safeHexColor,
   splitKeywords,
   type AppSettings,
+  type BannerPlacement,
+  type BannerTone,
   type CategoryDef,
   type CustomMapObject,
   type CustomObjectKind,
@@ -51,19 +54,55 @@ function parseJson<T>(raw: string | undefined, fallback: T): T {
 export function sanitizeSettingsPatch(patch: Partial<Record<keyof AppSettings, unknown>>, base: AppSettings): Partial<AppSettings> {
   const out: Partial<AppSettings> = {};
   if ("siteName" in patch) out.siteName = String(patch.siteName ?? "").trim().slice(0, 32) || DEFAULT_SETTINGS.siteName;
+  if ("campusLabel" in patch) out.campusLabel = String(patch.campusLabel ?? "").trim().slice(0, 60) || DEFAULT_SETTINGS.campusLabel;
   if ("theme" in patch) {
     const candidate = String(patch.theme ?? "").trim().toLowerCase() as SiteThemeId;
     out.theme = SITE_THEMES.some((t) => t.id === candidate) ? candidate : DEFAULT_SETTINGS.theme;
+  }
+  if ("accentOverride" in patch) {
+    const raw = String(patch.accentOverride ?? "").trim();
+    out.accentOverride = raw ? safeHexColor(raw, "") : "";
   }
   if ("heroLines" in patch && Array.isArray(patch.heroLines)) {
     const lines = [0, 1, 2, 3].map((i) => String((patch.heroLines as unknown[])[i] ?? "").trim().slice(0, 26) || DEFAULT_SETTINGS.heroLines[i]) as [string, string, string, string];
     out.heroLines = lines;
   }
   if ("heroSubtext" in patch) out.heroSubtext = String(patch.heroSubtext ?? "").trim().slice(0, 320) || DEFAULT_SETTINGS.heroSubtext;
+  if ("heroSearchPlaceholder" in patch) out.heroSearchPlaceholder = String(patch.heroSearchPlaceholder ?? "").trim().slice(0, 60) || DEFAULT_SETTINGS.heroSearchPlaceholder;
+  if ("boardSearchPlaceholder" in patch) out.boardSearchPlaceholder = String(patch.boardSearchPlaceholder ?? "").trim().slice(0, 60) || DEFAULT_SETTINGS.boardSearchPlaceholder;
+  if ("lostButtonLabel" in patch) out.lostButtonLabel = String(patch.lostButtonLabel ?? "").trim().slice(0, 40) || DEFAULT_SETTINGS.lostButtonLabel;
+  if ("foundButtonLabel" in patch) out.foundButtonLabel = String(patch.foundButtonLabel ?? "").trim().slice(0, 40) || DEFAULT_SETTINGS.foundButtonLabel;
+  if ("casesTitle" in patch) out.casesTitle = String(patch.casesTitle ?? "").trim().slice(0, 60) || DEFAULT_SETTINGS.casesTitle;
+  if ("emptyCasesTitle" in patch) out.emptyCasesTitle = String(patch.emptyCasesTitle ?? "").trim().slice(0, 60) || DEFAULT_SETTINGS.emptyCasesTitle;
+  if ("emptyCasesText" in patch) out.emptyCasesText = String(patch.emptyCasesText ?? "").trim().slice(0, 260) || DEFAULT_SETTINGS.emptyCasesText;
+  if ("storyTitle" in patch) out.storyTitle = String(patch.storyTitle ?? "").trim().slice(0, 80) || DEFAULT_SETTINGS.storyTitle;
+  if ("tagsTitle" in patch) out.tagsTitle = String(patch.tagsTitle ?? "").trim().slice(0, 80) || DEFAULT_SETTINGS.tagsTitle;
+  if ("tagsSubtext" in patch) out.tagsSubtext = String(patch.tagsSubtext ?? "").trim().slice(0, 320) || DEFAULT_SETTINGS.tagsSubtext;
+  if ("tagsCtaLabel" in patch) out.tagsCtaLabel = String(patch.tagsCtaLabel ?? "").trim().slice(0, 40) || DEFAULT_SETTINGS.tagsCtaLabel;
+  if ("featuresTitle" in patch) out.featuresTitle = String(patch.featuresTitle ?? "").trim().slice(0, 80) || DEFAULT_SETTINGS.featuresTitle;
+  if ("footerHeadline" in patch) out.footerHeadline = String(patch.footerHeadline ?? "").trim().slice(0, 80) || DEFAULT_SETTINGS.footerHeadline;
   if ("footerCredit" in patch) out.footerCredit = String(patch.footerCredit ?? "").trim().slice(0, 120) || DEFAULT_SETTINGS.footerCredit;
   if ("lastPublishedAt" in patch) out.lastPublishedAt = Math.max(0, Math.round(Number(patch.lastPublishedAt) || 0));
   if ("bannerEnabled" in patch) out.bannerEnabled = bool(patch.bannerEnabled, base.bannerEnabled);
   if ("bannerText" in patch) out.bannerText = String(patch.bannerText ?? "").trim().slice(0, 180);
+  if ("bannerTone" in patch) {
+    const tone = String(patch.bannerTone ?? "").trim().toLowerCase() as BannerTone;
+    out.bannerTone = (["accent", "amber", "mint", "neutral"] as BannerTone[]).includes(tone) ? tone : DEFAULT_SETTINGS.bannerTone;
+  }
+  if ("bannerPlacement" in patch) {
+    const pl = String(patch.bannerPlacement ?? "").trim().toLowerCase() as BannerPlacement;
+    out.bannerPlacement = (["hero", "top"] as BannerPlacement[]).includes(pl) ? pl : DEFAULT_SETTINGS.bannerPlacement;
+  }
+  if ("bannerLinkLabel" in patch) out.bannerLinkLabel = String(patch.bannerLinkLabel ?? "").trim().slice(0, 40);
+  if ("bannerLinkUrl" in patch) out.bannerLinkUrl = safeBannerUrl(patch.bannerLinkUrl);
+  if ("showMarquee" in patch) out.showMarquee = bool(patch.showMarquee, base.showMarquee);
+  if ("showRetrace" in patch) out.showRetrace = bool(patch.showRetrace, base.showRetrace);
+  if ("showTorch" in patch) out.showTorch = bool(patch.showTorch, base.showTorch);
+  if ("showStory" in patch) out.showStory = bool(patch.showStory, base.showStory);
+  if ("showTagsSection" in patch) out.showTagsSection = bool(patch.showTagsSection, base.showTagsSection);
+  if ("showFeaturesSection" in patch) out.showFeaturesSection = bool(patch.showFeaturesSection, base.showFeaturesSection);
+  if ("featuresOpenDefault" in patch) out.featuresOpenDefault = bool(patch.featuresOpenDefault, base.featuresOpenDefault);
+  if ("showHeroKbd" in patch) out.showHeroKbd = bool(patch.showHeroKbd, base.showHeroKbd);
   if ("maintenanceMode" in patch) out.maintenanceMode = bool(patch.maintenanceMode, base.maintenanceMode);
   if ("maintenanceMessage" in patch) out.maintenanceMessage = String(patch.maintenanceMessage ?? "").trim().slice(0, 240) || DEFAULT_SETTINGS.maintenanceMessage;
   if ("allowNewReports" in patch) out.allowNewReports = bool(patch.allowNewReports, base.allowNewReports);

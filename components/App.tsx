@@ -168,6 +168,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return;
     }
     const t = getSiteTheme(config.settings.theme);
+    const accent = /^#[0-9a-f]{6}$/i.test(config.settings.accentOverride ?? "") ? config.settings.accentOverride : "";
     root.setAttribute("data-theme", t.id);
     root.style.setProperty("--ink", t.ink);
     root.style.setProperty("--night", t.night);
@@ -176,16 +177,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     root.style.setProperty("--hero-mid", t.mid);
     root.style.setProperty("--bone", t.bone);
     root.style.setProperty("--mute", t.mute);
-    root.style.setProperty("--hot", t.hot);
-    root.style.setProperty("--hot-hi", t.hotHi);
+    root.style.setProperty("--hot", accent || t.hot);
+    root.style.setProperty("--hot-hi", accent ? `color-mix(in srgb, ${accent} 80%, white)` : t.hotHi);
     root.style.setProperty("--hot-text", t.hotText);
-    root.style.setProperty("--glow-hot", t.glowHot);
+    root.style.setProperty("--glow-hot", accent ? `color-mix(in srgb, ${accent} 32%, transparent)` : t.glowHot);
     root.style.setProperty("--glow-soft", t.glowSoft);
-    root.style.setProperty("--hot-soft", t.hotSoft);
-    root.style.setProperty("--hot-border", t.hotBorder);
+    root.style.setProperty("--hot-soft", accent ? `color-mix(in srgb, ${accent} 14%, transparent)` : t.hotSoft);
+    root.style.setProperty("--hot-border", accent ? `color-mix(in srgb, ${accent} 40%, transparent)` : t.hotBorder);
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (meta) meta.content = t.ink;
-  }, [config.settings.theme, pathname]);
+  }, [config.settings.theme, config.settings.accentOverride, pathname]);
 
   useEffect(() => {
     if (!session.email) return;

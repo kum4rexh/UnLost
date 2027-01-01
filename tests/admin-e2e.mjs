@@ -53,8 +53,16 @@ export async function checkAdmin(port) {
       action: "save-settings",
       patch: {
         heroLines: ["Find it", "fast.", "Keep it", "private."],
+        campusLabel: "ABV-IIITM Test",
+        accentOverride: "#38bdf8",
+        casesTitle: "Fresh Board",
+        showRetrace: false,
         bannerEnabled: true,
         bannerText: "E2E Banner",
+        bannerTone: "amber",
+        bannerPlacement: "top",
+        bannerLinkLabel: "Click",
+        bannerLinkUrl: "javascript:alert(1)",
         mapPlaceTransforms: { library: { dx: 12, dy: 2, dz: -8, scale: 1.25, rotY: 15 } },
         mapCustomObjects: [
           { id: "obj-e2e-kiosk", kind: "kiosk", label: "E2E Kiosk", note: "test", zone: "library", group: "study", x: 120, y: 0, z: 40, w: 14, h: 12, d: 14, rotY: 0, scale: 1, color: "#ff4f24" },
@@ -65,6 +73,13 @@ export async function checkAdmin(port) {
   assert.equal(saved.status, 200);
   const cfg1 = await req("/api/config");
   assert.equal(cfg1.json.settings.bannerText, "E2E Banner");
+  assert.equal(cfg1.json.settings.campusLabel, "ABV-IIITM Test");
+  assert.equal(cfg1.json.settings.accentOverride, "#38bdf8");
+  assert.equal(cfg1.json.settings.casesTitle, "Fresh Board");
+  assert.equal(cfg1.json.settings.showRetrace, false);
+  assert.equal(cfg1.json.settings.bannerTone, "amber");
+  assert.equal(cfg1.json.settings.bannerPlacement, "top");
+  assert.equal(cfg1.json.settings.bannerLinkUrl, "");
   assert.equal(cfg1.json.settings.heroLines[0], "Find it");
   assert.equal(cfg1.json.settings.mapPlaceTransforms.library.scale, 1.25);
   assert.equal(cfg1.json.settings.mapCustomObjects.length, 1);

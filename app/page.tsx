@@ -23,8 +23,44 @@ interface Filters { q: string; photo: string; zone: string; kind: string }
 
 export default function UnLostPage() {
   const { email, ready, unread, config, withUser, toast } = useApp();
+  const s = config.settings;
   const liveZones = config.zones.filter((z) => z.enabled);
-  const ledItems = config.settings.ledItems;
+  const ledItems = s.ledItems;
+  const bannerToneStyles: Record<string, { background: string; border: string; color: string }> = {
+    accent: { background: "var(--hot-soft)", border: "1px solid var(--hot-border)", color: "var(--bone)" },
+    amber: { background: "rgba(255, 191, 96, 0.14)", border: "1px solid rgba(255, 191, 96, 0.44)", color: "#ffe7c2" },
+    mint: { background: "rgba(100, 227, 172, 0.14)", border: "1px solid rgba(100, 227, 172, 0.44)", color: "#d5fced" },
+    neutral: { background: "rgba(239, 236, 228, 0.08)", border: "1px solid rgba(239, 236, 228, 0.24)", color: "var(--bone)" },
+  };
+  const bannerStyle = bannerToneStyles[s.bannerTone] ?? bannerToneStyles.accent;
+  const bannerNode = s.bannerEnabled && s.bannerText ? (
+    <p
+      role="status"
+      style={{
+        margin: s.bannerPlacement === "top" ? 0 : "0 0 14px",
+        padding: s.bannerPlacement === "top" ? "10px 18px" : "8px 12px",
+        borderRadius: s.bannerPlacement === "top" ? 0 : 12,
+        textAlign: s.bannerPlacement === "top" ? "center" : "left",
+        fontSize: 13.5,
+        lineHeight: 1.4,
+        ...bannerStyle,
+      }}
+    >
+      {s.bannerText}
+      {s.bannerLinkLabel && s.bannerLinkUrl && (
+        <>
+          {" "}
+          <a
+            href={s.bannerLinkUrl}
+            style={{ color: "inherit", fontWeight: 700, textDecoration: "underline", textUnderlineOffset: 3 }}
+            {...(s.bannerLinkUrl.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}
+          >
+            {s.bannerLinkLabel}
+          </a>
+        </>
+      )}
+    </p>
+  ) : null;
   const [booted, setBooted] = useState(false);
   const [items, setItems] = useState<CampusItem[]>([]);
   const [deck, setDeck] = useState<CampusItem[]>([]);
@@ -177,7 +213,7 @@ export default function UnLostPage() {
           const other = hot ? boardSearch : topSearch;
           if (other.current) other.current.value = e.target.value;
         }} />
-      {hot && (
+      {hot && s.showHeroKbd && (
         <button
           type="button"
           className="search-kbd"
@@ -197,36 +233,33 @@ export default function UnLostPage() {
   return (
     <>
       <Header onReport={() => startReport({ kind: "Found" })} onCase={setOpenCase} />
+      {s.bannerPlacement === "top" && bannerNode}
 
       <main>
         <section
           id="hero"
-          aria-label="UnLost Lost and Found"
+          aria-label={`${s.siteName || "UnLost"} Lost and Found`}
           onPointerMove={light.move}
         >
           <div className="hero-light" aria-hidden="true"><i ref={glow} /></div>
           <div className="shell hero-grid">
             <div className="hero-copy">
               <h1>
-                <span><i>{config.settings.heroLines[0]}</i></span>
-                <span><i>{config.settings.heroLines[1]}</i></span>
-                <span className="hot"><i>{config.settings.heroLines[2]}</i></span>
-                <span className="hot"><i>{config.settings.heroLines[3]}</i></span>
+                <span><i>{s.heroLines[0]}</i></span>
+                <span><i>{s.heroLines[1]}</i></span>
+                <span className="hot"><i>{s.heroLines[2]}</i></span>
+                <span className="hot"><i>{s.heroLines[3]}</i></span>
               </h1>
-              <p>{config.settings.heroSubtext}</p>
-              {config.settings.bannerEnabled && config.settings.bannerText && (
-                <p role="status" style={{ margin: "0 0 14px", padding: "8px 12px", borderRadius: 12, background: "rgba(255, 79, 36, 0.16)", border: "1px solid rgba(255, 79, 36, 0.45)", fontSize: 13.5, lineHeight: 1.4, color: "#ffd8cc" }}>
-                  {config.settings.bannerText}
-                </p>
-              )}
-              {searchBox(true, "What did you lose?")}
+              <p>{s.heroSubtext}</p>
+              {s.bannerPlacement !== "top" && bannerNode}
+              {searchBox(true, s.heroSearchPlaceholder)}
             </div>
             {booted && !loading && !deck.length ? (
               <div className="first-report">
                 <ItemArt category="keys" priority />
                 <div>
-                  <button className="pill spark" onClick={() => startReport({ kind: "Lost" })}>I lost something</button>
-                  <button className="pill ghost" onClick={() => startReport({ kind: "Found" })}>I found something</button>
+                  <button className="pill spark" onClick={() => startReport({ kind: "Lost" })}>{s.lostButtonLabel}</button>
+                  <button className="pill ghost" onClick={() => startReport({ kind: "Found" })}>{s.foundButtonLabel}</button>
                 </div>
               </div>
             ) : booted ? <HeroDeck items={deck} dealt onOpen={(i) => setOpenCase(i.id)} /> :
@@ -234,27 +267,29 @@ export default function UnLostPage() {
           </div>
         </section>
 
-        <div className="board" aria-hidden="true">
-          <div className="led">
-            {[0, 1].map((k) => (
-              <span key={k}>
-                {ledItems.map(([lead, accent]) => (
-                  <span key={`${k}-${lead}-${accent}`}>{lead} <em>{accent}</em><b>/</b></span>
-                ))}
-              </span>
-            ))}
+        {s.showMarquee && (
+          <div className="board" aria-hidden="true">
+            <div className="led">
+              {[0, 1].map((k) => (
+                <span key={k}>
+                  {ledItems.map(([lead, accent]) => (
+                    <span key={`${k}-${lead}-${accent}`}>{lead} <em>{accent}</em><b>/</b></span>
+                  ))}
+                </span>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         <section id="bests" aria-label="Cases">
           <div className="shell">
             <div className="sec-head">
-              <h2>{searching ? "Best matches" : "Latest cases"}</h2>
+              <h2>{searching ? "Best matches" : s.casesTitle}</h2>
               <p aria-live="polite">{loading ? "Looking…" : `${items.length} ${items.length === 1 ? "case" : "cases"}`}</p>
             </div>
 
             <div className="tools">
-              {searchBox(false, "Try “something for maths”")}
+              {searchBox(false, s.boardSearchPlaceholder)}
               <div className="seg" role="group" aria-label="Report type">
                 {[["all", "All"], ["Found", "Found"], ["Lost", "Lost"]].map(([k, l]) => (
                   <button key={k} aria-pressed={filters.kind === k} onClick={() => change({ kind: k })}>{l}</button>
@@ -282,8 +317,8 @@ export default function UnLostPage() {
               <div className="empty"><h3>Couldn’t load cases</h3><p>{failed}</p><button className="pill light" onClick={() => void reload()}>Try again</button></div>
             ) : items.length === 0 && !loading && sight !== "looking" ? (
               <div className="empty">
-                <h3>Nothing here yet</h3>
-                <p>Post it as lost and we’ll keep comparing it with every new report. You’ll get an alert when something looks like yours.</p>
+                <h3>{s.emptyCasesTitle}</h3>
+                <p>{s.emptyCasesText}</p>
                 <button className="pill spark" onClick={() => startReport({ kind: "Lost" })}>Report it lost <span className="ar" /></button>
               </div>
             ) : (
@@ -294,65 +329,70 @@ export default function UnLostPage() {
           </div>
         </section>
 
-        <Retrace items={deck} onOpen={(i) => setOpenCase(i.id)} onLost={() => startReport({ kind: "Lost" })} />
-        <Torch items={deck} onOpen={(i) => setOpenCase(i.id)} />
+        {s.showRetrace && <Retrace items={deck} onOpen={(i) => setOpenCase(i.id)} onLost={() => startReport({ kind: "Lost" })} />}
+        {s.showTorch && <Torch items={deck} onOpen={(i) => setOpenCase(i.id)} />}
 
-        <section id="story" aria-label="How it works">
-          <div className="shell"><h2 className="big">How a calculator<br />gets home</h2></div>
-          <CaseStory onTry={searchCases} />
-        </section>
+        {s.showStory && (
+          <section id="story" aria-label="How it works">
+            <div className="shell"><h2 className="big">{s.storyTitle}</h2></div>
+            <CaseStory onTry={searchCases} />
+          </section>
+        )}
 
-
-        <section id="tags" data-light aria-label="QR tags">
-          <div className="shell tags-grid">
-            <div className="tags-copy">
-              <h2 className="big">Tag it before<br />you lose it</h2>
-              <p>Stick a QR tag on anything you’d hate to lose. Whoever finds it scans, taps where they found it, and you get the alert. They never see your name, number or room.</p>
-              <Link className="pill dark" href="/tags">Make a tag <span className="ar" /></Link>
+        {s.showTagsSection && (
+          <section id="tags" data-light aria-label="QR tags">
+            <div className="shell tags-grid">
+              <div className="tags-copy">
+                <h2 className="big">{s.tagsTitle}</h2>
+                <p>{s.tagsSubtext}</p>
+                <Link className="pill dark" href="/tags">{s.tagsCtaLabel} <span className="ar" /></Link>
+              </div>
+              <div className="tags-art">
+                <div className="tags-photo"><ItemArt category="earbuds" /></div>
+                <div className="ping" aria-hidden="true"><span>Your tag was scanned</span><strong>Found near the library</strong></div>
+              </div>
             </div>
-            <div className="tags-art">
-              <div className="tags-photo"><ItemArt category="earbuds" /></div>
-              <div className="ping" aria-hidden="true"><span>Your tag was scanned</span><strong>Found near the library</strong></div>
-            </div>
-          </div>
-        </section>
+          </section>
+        )}
 
-        <section id="features" aria-label="What you can do">
-          <div className="shell">
-            <details ref={feats}>
-              <summary><h2 className="big">What can you<br />do here?</h2><i aria-hidden="true" /></summary>
-              <ul className="feats">
-                <li><button onClick={searchCases}><b>Search in your words</b><span>Type “something for maths” and still find the calculator.</span></button></li>
-                <li>
-                  <label>
-                    <b>Search with a photo</b><span>Upload a picture of what you lost. We rank the photos that look like it.</span>
-                    <input type="file" accept="image/*" onChange={byPhoto} />
-                  </label>
-                </li>
-                <li><a href="#retrace"><b>Retrace your day</b><span>Tap buildings on the 3D campus and see what was found there.</span></a></li>
-                <li><button onClick={() => startReport({ kind: "Lost" })}><b>Report lost or found</b><span>Add a photo and cover any names or faces before you post it.</span></button></li>
-                <li><Link href="/desk"><b>Alerts and pickup codes{unread > 0 && <em>{unread} new</em>}</b><span>Your profile, matches, claims and single-use codes, all on your desk.</span></Link></li>
-                <li><Link href="/tags"><b>Print a QR tag</b><span>A finder scans it and you get an alert. They never see who you are.</span></Link></li>
-                <li><button onClick={searchCases}><b>Share a case</b><span>Open any case to send it to your WhatsApp group or copy its link.</span></button></li>
-                <li><Link href="/desk#album"><b>Thank-you stamps</b><span>Thank your finder with a note, and collect stamps for what you return.</span></Link></li>
-              </ul>
-            </details>
-          </div>
-        </section>
+        {s.showFeaturesSection && (
+          <section id="features" aria-label="What you can do">
+            <div className="shell">
+              <details ref={feats} open={s.featuresOpenDefault || undefined}>
+                <summary><h2 className="big">{s.featuresTitle}</h2><i aria-hidden="true" /></summary>
+                <ul className="feats">
+                  <li><button onClick={searchCases}><b>Search in your words</b><span>Type “something for maths” and still find the calculator.</span></button></li>
+                  <li>
+                    <label>
+                      <b>Search with a photo</b><span>Upload a picture of what you lost. We rank the photos that look like it.</span>
+                      <input type="file" accept="image/*" onChange={byPhoto} />
+                    </label>
+                  </li>
+                  <li><a href="#retrace"><b>Retrace your day</b><span>Tap buildings on the 3D campus and see what was found there.</span></a></li>
+                  <li><button onClick={() => startReport({ kind: "Lost" })}><b>Report lost or found</b><span>Add a photo and cover any names or faces before you post it.</span></button></li>
+                  <li><Link href="/desk"><b>Alerts and pickup codes{unread > 0 && <em>{unread} new</em>}</b><span>Your profile, matches, claims and single-use codes, all on your desk.</span></Link></li>
+                  <li><Link href="/tags"><b>Print a QR tag</b><span>A finder scans it and you get an alert. They never see who you are.</span></Link></li>
+                  <li><button onClick={searchCases}><b>Share a case</b><span>Open any case to send it to your WhatsApp group or copy its link.</span></button></li>
+                  <li><Link href="/desk#album"><b>Thank-you stamps</b><span>Thank your finder with a note, and collect stamps for what you return.</span></Link></li>
+                </ul>
+              </details>
+            </div>
+          </section>
+        )}
       </main>
 
       <footer id="foot" onPointerMove={footLight.move}>
         <div className="foot-light" aria-hidden="true"><i ref={footGlow} /></div>
         <div className="shell">
-          <h2>Every item<br />gets home<span>.</span></h2>
+          <h2>{s.footerHeadline}<span>.</span></h2>
           <div className="foot-cta">
-            <button className="pill spark" onClick={() => startReport({ kind: "Found" })}>I found something <span className="ar" /></button>
-            <button className="pill ghost" onClick={() => startReport({ kind: "Lost" })}>I lost something</button>
+            <button className="pill spark" onClick={() => startReport({ kind: "Found" })}>{s.foundButtonLabel} <span className="ar" /></button>
+            <button className="pill ghost" onClick={() => startReport({ kind: "Lost" })}>{s.lostButtonLabel}</button>
           </div>
           <div className="foot-end">
-            <span>{config.settings.footerCredit}</span>
+            <span>{s.footerCredit}</span>
             <Link href="/privacy">Privacy policy</Link>
-            <span>ABV-IIITM Gwalior</span>
+            <span>{s.campusLabel}</span>
           </div>
         </div>
       </footer>

@@ -8,6 +8,15 @@ import { ADMIN_PRESETS, isPresetActive, SITE_THEMES, slugId, type AppSettings, t
 import { AdminMapStudio } from "./AdminMapStudio";
 
 type Tab = "overview" | "data" | "taxonomy" | "map" | "qr" | "settings" | "preview" | "users";
+type SettingsTab = "brand" | "copy" | "sections" | "rules" | "tickers";
+
+const SETTINGS_TABS: { id: SettingsTab; label: string; keywords: string }[] = [
+  { id: "brand", label: "Theme & Brand", keywords: "theme color accent override brand site name campus footer credit" },
+  { id: "copy", label: "Page Copy", keywords: "hero lines subtext search placeholder buttons lost found cases empty story tags features footer headline copy text" },
+  { id: "sections", label: "Sections & Banner", keywords: "banner announcement tone link top hero maintenance hide show section marquee retrace torch story tags features kbd" },
+  { id: "rules", label: "Rules & AI", keywords: "allow reports claims qr tags rate limit attempts clip matching threshold" },
+  { id: "tickers", label: "Tickers & QR", keywords: "qr presets location scan led ticker marquee phrases" },
+];
 
 interface AdminReport {
   id: string; caseCode: string; owner: string; title: string; category: string; place: string;
@@ -63,6 +72,9 @@ const TABS: { id: Tab; label: string }[] = [
 
 export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigChanged: () => Promise<void>; toast: (t: string) => void; displayName?: string }) {
   const [tab, setTab] = useState<Tab>("overview");
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("brand");
+  const [settingsQuery, setSettingsQuery] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<AdminReport | null>(null);
   const [data, setData] = useState<AdminPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -153,13 +165,13 @@ export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigCh
   };
 
   useEffect(() => {
-    if (!editing && !confirm) return;
+    if (!editing && !confirm && !deleteTarget) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { setEditing(null); setConfirm(null); setConfirmText(""); }
+      if (e.key === "Escape") { setEditing(null); setConfirm(null); setDeleteTarget(null); setConfirmText(""); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [editing, confirm]);
+  }, [editing, confirm, deleteTarget]);
 
   const restoreBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -306,14 +318,60 @@ export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigCh
 
       <main className="adm-main">
         <nav className="adm-tabs" role="tablist" aria-label="Admin sections">
-          {TABS.map((t) => (
-            <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>
-          ))}
+          {TABS.map((t) => {
+            const countBadge =
+              t.id === "data" ? counts.reports
+              : t.id === "qr" ? counts.qrTags
+              : t.id === "users" ? counts.users
+              : null;
+            return (
+              <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
+                <span>{t.label}</span>
+                {countBadge !== null && <em className="adm-tab-count">{countBadge}</em>}
+              </button>
+            );
+          })}
         </nav>
 
         {/* ============ OVERVIEW & PRESETS ============ */}
         {tab === "overview" && (
           <div className="adm-panel-in">
+            {(() => {
+              const hiddenSections = [
+                config.settings.showMarquee,
+                config.settings.showRetrace,
+                config.settings.showTorch,
+                config.settings.showStory,
+                config.settings.showTagsSection,
+                config.settings.showFeaturesSection,
+              ].filter((v) => !v).length;
+              const openSettings = (sub: SettingsTab) => { setSettingsTab(sub); setSettingsQuery(""); setTab("settings"); };
+              return (
+                <div className="adm-quick-strip" aria-label="Live website switches">
+                  <button type="button" className="adm-chip-link" onClick={() => openSettings("brand")}>
+                    Theme: <b>{SITE_THEMES.find((t) => t.id === config.settings.theme)?.name.split(" ")[0] ?? config.settings.theme}</b>
+                  </button>
+                  <button type="button" className={`adm-chip-link ${config.settings.bannerEnabled ? "hot" : ""}`} onClick={() => openSettings("sections")}>
+                    Banner: <b>{config.settings.bannerEnabled ? "ON" : "Off"}</b>
+                  </button>
+                  <button type="button" className={`adm-chip-link ${config.settings.maintenanceMode ? "warn" : ""}`} onClick={() => openSettings("sections")}>
+                    Maintenance: <b>{config.settings.maintenanceMode ? "ON" : "Off"}</b>
+                  </button>
+                  <button type="button" className={`adm-chip-link ${hiddenSections > 0 ? "warn" : ""}`} onClick={() => openSettings("sections")}>
+                    Sections: <b>{hiddenSections === 0 ? "All shown" : `${hiddenSections} hidden`}</b>
+                  </button>
+                  <button type="button" className={`adm-chip-link ${!config.settings.allowNewReports ? "warn" : ""}`} onClick={() => openSettings("rules")}>
+                    Reports: <b>{config.settings.allowNewReports ? "Open" : "Paused"}</b>
+                  </button>
+                  <button type="button" className={`adm-chip-link ${!config.settings.allowClaims ? "warn" : ""}`} onClick={() => openSettings("rules")}>
+                    Claims: <b>{config.settings.allowClaims ? "Open" : "Paused"}</b>
+                  </button>
+                  <button type="button" className={`adm-chip-link ${!config.settings.allowQrTags ? "warn" : ""}`} onClick={() => openSettings("rules")}>
+                    QR Tags: <b>{config.settings.allowQrTags ? "Open" : "Paused"}</b>
+                  </button>
+                </div>
+              );
+            })()}
             <div className="adm-stats">
               <div className="adm-stat hot"><span>Total Reports</span><strong>{counts.reports}</strong></div>
               <div className="adm-stat"><span>Lost</span><strong>{counts.lost}</strong></div>
@@ -535,7 +593,7 @@ export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigCh
                         <td>
                           <div className="adm-row">
                             <button className="adm-btn xs" onClick={() => setEditing(r)}>Edit</button>
-                            <button className="adm-btn danger xs" disabled={busy} onClick={() => void act({ action: "delete-report", id: r.id }, `Deleted ${r.caseCode}`)}>Delete</button>
+                            <button className="adm-btn danger xs" disabled={busy} onClick={() => setDeleteTarget(r)}>Delete</button>
                           </div>
                         </td>
                       </tr>
@@ -715,155 +773,293 @@ export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigCh
         )}
 
         {/* ============ ALL SETTINGS ============ */}
-        {tab === "settings" && draft && (
-          <div className="adm-panel-in">
-            <div className="adm-savebar">
-              <div className="adm-row">
-                <span className={`adm-dot ${settingsDirty ? "warn" : ""}`} />
-                <span style={{ fontSize: 13.5, color: "#dce5e5" }}>
-                  {settingsDirty ? "You have unsaved changes — click Save & deploy live." : "All settings match the live site."}
-                </span>
-              </div>
-              <div className="adm-row">
-                <button className="adm-btn danger" disabled={busy} onClick={() => void act({ action: "reset-settings" }, "All settings reset to defaults")}>Reset defaults</button>
-                <button className="adm-btn primary" disabled={busy || !settingsDirty} onClick={() => void saveFullDraft()}>
-                  {busy ? "Deploying…" : "Save & deploy live"}
-                </button>
-              </div>
-            </div>
-
-            <section className="adm-card" style={{ marginBottom: 18 }}>
-              <div className="adm-card-head">
-                <div>
-                  <h2>Website Color Theme</h2>
-                  <p className="sub">Switches the background, accents, buttons, Maintenance page, and Privacy page live across UnLost.</p>
+        {tab === "settings" && draft && (() => {
+          const sq = settingsQuery.trim().toLowerCase();
+          const showSub = (id: SettingsTab) => {
+            if (!sq) return settingsTab === id;
+            const meta = SETTINGS_TABS.find((t) => t.id === id);
+            return Boolean(meta && `${meta.label} ${meta.keywords}`.toLowerCase().includes(sq));
+          };
+          const anyMatch = SETTINGS_TABS.some((t) => showSub(t.id));
+          return (
+            <div className="adm-panel-in">
+              <div className="adm-savebar">
+                <div className="adm-row">
+                  <span className={`adm-dot ${settingsDirty ? "warn" : ""}`} />
+                  <span style={{ fontSize: 13.5, color: "#dce5e5" }}>
+                    {settingsDirty ? "You have unsaved changes — click Save & deploy live." : "All settings match the live site."}
+                  </span>
+                </div>
+                <div className="adm-row">
+                  <button className="adm-btn danger" disabled={busy} onClick={() => void act({ action: "reset-settings" }, "All settings reset to defaults")}>Reset defaults</button>
+                  <button className="adm-btn primary" disabled={busy || !settingsDirty} onClick={() => void saveFullDraft()}>
+                    {busy ? "Deploying…" : "Save & deploy live"}
+                  </button>
                 </div>
               </div>
-              <div className="adm-theme-grid" role="radiogroup" aria-label="Website color theme">
-                {SITE_THEMES.map((t) => {
-                  const selected = draft.theme === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      className={`adm-theme-card ${selected ? "active" : ""}`}
-                      onClick={() => setDraft({ ...draft, theme: t.id })}
-                    >
-                      <div
-                        className="adm-theme-swatch"
-                        style={{
-                          background: `radial-gradient(50% 60% at 90% 95%, ${t.glowHot}, transparent 68%), radial-gradient(80% 90% at 72% 40%, ${t.mid} 0%, ${t.deep} 44%, ${t.ink} 100%)`,
-                        }}
-                      >
-                        <div className="adm-theme-dots">
-                          <i style={{ background: t.ink }} />
-                          <i style={{ background: t.mid }} />
-                          <i style={{ background: t.hot }} />
-                          <i style={{ background: t.bone }} />
-                        </div>
-                        {selected && <span className="adm-theme-badge">Active</span>}
-                      </div>
-                      <div className="adm-theme-meta">
-                        <b>{t.name}</b>
-                        <span>{t.tagline}</span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
 
-            <div className="adm-grid">
-              <section className="adm-card">
-                <h2>Hero Copy, Brand & Banner</h2>
-                <label className="adm-field">Site Name<input value={draft.siteName} onChange={(e) => setDraft({ ...draft, siteName: e.target.value })} /></label>
-                <div className="adm-two">
-                  {[0, 1, 2, 3].map((idx) => (
-                    <label key={idx} className="adm-field">
-                      Hero line {idx + 1} {idx >= 2 ? "(orange)" : "(white)"}
-                      <input
-                        value={draft.heroLines[idx]}
-                        onChange={(e) => {
-                          const next = [...draft.heroLines] as [string, string, string, string];
-                          next[idx] = e.target.value;
-                          setDraft({ ...draft, heroLines: next });
-                        }}
-                      />
-                    </label>
+              <div className="adm-subnav-bar">
+                <div className="adm-subtabs" role="tablist" aria-label="Settings groups">
+                  {SETTINGS_TABS.map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={!sq && settingsTab === st.id}
+                      className={`adm-subtab ${!sq && settingsTab === st.id ? "active" : ""}`}
+                      onClick={() => { setSettingsQuery(""); setSettingsTab(st.id); }}
+                    >
+                      {st.label}
+                    </button>
                   ))}
                 </div>
-                <label className="adm-field">Hero Subtext<textarea rows={3} value={draft.heroSubtext} onChange={(e) => setDraft({ ...draft, heroSubtext: e.target.value })} /></label>
-                <label className="adm-field">Footer Credit<input value={draft.footerCredit} onChange={(e) => setDraft({ ...draft, footerCredit: e.target.value })} /></label>
-                <label className="adm-toggle">
-                  <div><b>Announcement Banner</b><span>Show notice directly beneath the hero text</span></div>
-                  <input type="checkbox" checked={draft.bannerEnabled} onChange={(e) => setDraft({ ...draft, bannerEnabled: e.target.checked })} />
-                </label>
-                <label className="adm-field">Banner Text<input value={draft.bannerText} onChange={(e) => setDraft({ ...draft, bannerText: e.target.value })} placeholder="Testing window — report bugs to Team Kinetix." /></label>
-                <label className="adm-toggle">
-                  <div><b>Maintenance Mode</b><span>Shows the full-screen Maintenance page and pauses reports, claims, and new QR tags</span></div>
-                  <input type="checkbox" checked={draft.maintenanceMode} onChange={(e) => setDraft({ ...draft, maintenanceMode: e.target.checked })} />
-                </label>
-                <label className="adm-field">Maintenance Message<input value={draft.maintenanceMessage} onChange={(e) => setDraft({ ...draft, maintenanceMessage: e.target.value })} /></label>
-              </section>
-
-              <section className="adm-card">
-                <h2>Feature Flags & Rate Limits</h2>
-                <label className="adm-toggle">
-                  <div><b>Allow New Reports</b><span>Students can post Lost & Found reports</span></div>
-                  <input type="checkbox" checked={draft.allowNewReports} onChange={(e) => setDraft({ ...draft, allowNewReports: e.target.checked })} />
-                </label>
-                <label className="adm-toggle">
-                  <div><b>Allow Claims</b><span>Students can submit ownership claims</span></div>
-                  <input type="checkbox" checked={draft.allowClaims} onChange={(e) => setDraft({ ...draft, allowClaims: e.target.checked })} />
-                </label>
-                <label className="adm-toggle">
-                  <div><b>Allow QR Tag Creation</b><span>Students can generate new printable QR tags</span></div>
-                  <input type="checkbox" checked={draft.allowQrTags} onChange={(e) => setDraft({ ...draft, allowQrTags: e.target.checked })} />
-                </label>
-                <div className="adm-two">
-                  <label className="adm-field">Max claim tries<input type="number" min={1} max={10} value={draft.maxClaimAttempts} onChange={(e) => setDraft({ ...draft, maxClaimAttempts: Number(e.target.value) })} /></label>
-                  <label className="adm-field">Reports / hour<input type="number" min={1} max={200} value={draft.rateLimitReportsPerHour} onChange={(e) => setDraft({ ...draft, rateLimitReportsPerHour: Number(e.target.value) })} /></label>
-                  <label className="adm-field">Searches / min<input type="number" min={5} max={500} value={draft.rateLimitSearchesPerMin} onChange={(e) => setDraft({ ...draft, rateLimitSearchesPerMin: Number(e.target.value) })} /></label>
-                  <label className="adm-field">QR tags / hour<input type="number" min={1} max={200} value={draft.rateLimitQrPerHour} onChange={(e) => setDraft({ ...draft, rateLimitQrPerHour: Number(e.target.value) })} /></label>
-                </div>
-                <h3>AI / CLIP Matching Thresholds</h3>
-                <div className="adm-two">
-                  <label className="adm-field">Text→Photo min ({draft.matchPhotoThreshold})<input type="number" step={0.005} min={0.05} max={0.5} value={draft.matchPhotoThreshold} onChange={(e) => setDraft({ ...draft, matchPhotoThreshold: Number(e.target.value) })} /></label>
-                  <label className="adm-field">Strong alert min ({draft.matchStrongThreshold})<input type="number" step={0.005} min={0.08} max={0.6} value={draft.matchStrongThreshold} onChange={(e) => setDraft({ ...draft, matchStrongThreshold: Number(e.target.value) })} /></label>
-                  <label className="adm-field">Photo→Photo min ({draft.matchLookThreshold})<input type="number" step={0.01} min={0.3} max={0.98} value={draft.matchLookThreshold} onChange={(e) => setDraft({ ...draft, matchLookThreshold: Number(e.target.value) })} /></label>
-                </div>
-              </section>
-            </div>
-
-            <div className="adm-grid">
-              <section className="adm-card">
-                <h2>QR Scan Location Presets</h2>
-                <p className="sub">One preset button per line. Shown on <code>/t/:token</code> when a finder scans a sticker.</p>
-                <label className="adm-field">Presets<textarea rows={6} value={qrPresetsText} onChange={(e) => setQrPresetsText(e.target.value)} /></label>
-              </section>
-              <section className="adm-card">
-                <h2>LED Ticker Phrases</h2>
-                <p className="sub">One pair per line as <code>Lead | Accent</code>. Displayed in the scrolling banner.</p>
-                <label className="adm-field">Ticker lines<textarea rows={6} value={ledText} onChange={(e) => setLedText(e.target.value)} /></label>
-              </section>
-            </div>
-
-            <div className="adm-savebar">
-              <div className="adm-row">
-                <span className="adm-dot" />
-                <span style={{ fontSize: 13.5, color: "#dce5e5" }}>Ready to publish all changes above?</span>
+                <input
+                  className="adm-input adm-subsearch"
+                  type="search"
+                  placeholder="Find a setting (banner, footer, torch…)"
+                  value={settingsQuery}
+                  onChange={(e) => setSettingsQuery(e.target.value)}
+                />
               </div>
-              <div className="adm-row">
-                <button className="adm-btn danger" disabled={busy} onClick={() => void act({ action: "reset-settings" }, "All settings reset to defaults")}>Reset defaults</button>
-                <button className="adm-btn primary" disabled={busy} onClick={() => void saveFullDraft()}>
-                  {busy ? "Publishing…" : "Save & deploy live"}
-                </button>
-              </div>
+
+              {!anyMatch && (
+                <section className="adm-card">
+                  <p className="sub">No settings matched “{settingsQuery}”. Try <code>theme</code>, <code>banner</code>, <code>copy</code>, <code>section</code>, <code>clip</code>, or <code>ticker</code>.</p>
+                </section>
+              )}
+
+              {showSub("brand") && (
+                <>
+                  <section className="adm-card">
+                    <div className="adm-card-head">
+                      <div>
+                        <h2>Website Color Theme</h2>
+                        <p className="sub">Switches background, accents, buttons, Maintenance page, and Privacy page live across UnLost.</p>
+                      </div>
+                    </div>
+                    <div className="adm-theme-grid" role="radiogroup" aria-label="Website color theme">
+                      {SITE_THEMES.map((t) => {
+                        const selected = draft.theme === t.id;
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            className={`adm-theme-card ${selected ? "active" : ""}`}
+                            onClick={() => setDraft({ ...draft, theme: t.id })}
+                          >
+                            <div
+                              className="adm-theme-swatch"
+                              style={{
+                                background: `radial-gradient(50% 60% at 90% 95%, ${t.glowHot}, transparent 68%), radial-gradient(80% 90% at 72% 40%, ${t.mid} 0%, ${t.deep} 44%, ${t.ink} 100%)`,
+                              }}
+                            >
+                              <div className="adm-theme-dots">
+                                <i style={{ background: t.ink }} />
+                                <i style={{ background: t.mid }} />
+                                <i style={{ background: t.hot }} />
+                                <i style={{ background: t.bone }} />
+                              </div>
+                              {selected && <span className="adm-theme-badge">Active</span>}
+                            </div>
+                            <div className="adm-theme-meta">
+                              <b>{t.name}</b>
+                              <span>{t.tagline}</span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  <section className="adm-card">
+                    <h2>Brand Identity & Custom Accent</h2>
+                    <div className="adm-two">
+                      <label className="adm-field">Site Name<input value={draft.siteName} onChange={(e) => setDraft({ ...draft, siteName: e.target.value })} /></label>
+                      <label className="adm-field">Campus Label (footer)<input value={draft.campusLabel} onChange={(e) => setDraft({ ...draft, campusLabel: e.target.value })} /></label>
+                    </div>
+                    <label className="adm-field">Footer Credit<input value={draft.footerCredit} onChange={(e) => setDraft({ ...draft, footerCredit: e.target.value })} /></label>
+                    <div className="adm-row" style={{ alignItems: "flex-end" }}>
+                      <label className="adm-field" style={{ flex: 1 }}>
+                        Custom Accent Color Override (blank = theme default)
+                        <input
+                          type="text"
+                          placeholder="#ff6a3d"
+                          value={draft.accentOverride}
+                          onChange={(e) => setDraft({ ...draft, accentOverride: e.target.value })}
+                        />
+                      </label>
+                      <input
+                        type="color"
+                        aria-label="Pick custom accent color"
+                        value={/^#[0-9a-f]{6}$/i.test(draft.accentOverride) ? draft.accentOverride : "#ff6a3d"}
+                        onChange={(e) => setDraft({ ...draft, accentOverride: e.target.value })}
+                        style={{ width: 48, height: 42, borderRadius: 10, border: "1px solid rgba(239,236,228,0.2)", background: "transparent", cursor: "pointer" }}
+                      />
+                      {draft.accentOverride && (
+                        <button type="button" className="adm-btn" onClick={() => setDraft({ ...draft, accentOverride: "" })}>Use theme accent</button>
+                      )}
+                    </div>
+                  </section>
+                </>
+              )}
+
+              {showSub("copy") && (
+                <div className="adm-grid">
+                  <section className="adm-card">
+                    <h2>Hero Headline, Search & Buttons</h2>
+                    <div className="adm-two">
+                      {[0, 1, 2, 3].map((idx) => (
+                        <label key={idx} className="adm-field">
+                          Hero line {idx + 1} {idx >= 2 ? "(accent)" : "(bone)"}
+                          <input
+                            value={draft.heroLines[idx]}
+                            onChange={(e) => {
+                              const next = [...draft.heroLines] as [string, string, string, string];
+                              next[idx] = e.target.value;
+                              setDraft({ ...draft, heroLines: next });
+                            }}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    <label className="adm-field">Hero Subtext<textarea rows={3} value={draft.heroSubtext} onChange={(e) => setDraft({ ...draft, heroSubtext: e.target.value })} /></label>
+                    <div className="adm-two">
+                      <label className="adm-field">Hero Search Placeholder<input value={draft.heroSearchPlaceholder} onChange={(e) => setDraft({ ...draft, heroSearchPlaceholder: e.target.value })} /></label>
+                      <label className="adm-field">Cases Search Placeholder<input value={draft.boardSearchPlaceholder} onChange={(e) => setDraft({ ...draft, boardSearchPlaceholder: e.target.value })} /></label>
+                      <label className="adm-field">Lost Button Label<input value={draft.lostButtonLabel} onChange={(e) => setDraft({ ...draft, lostButtonLabel: e.target.value })} /></label>
+                      <label className="adm-field">Found Button Label<input value={draft.foundButtonLabel} onChange={(e) => setDraft({ ...draft, foundButtonLabel: e.target.value })} /></label>
+                    </div>
+                  </section>
+
+                  <section className="adm-card">
+                    <h2>Section Headings & Empty States</h2>
+                    <div className="adm-two">
+                      <label className="adm-field">Cases Heading<input value={draft.casesTitle} onChange={(e) => setDraft({ ...draft, casesTitle: e.target.value })} /></label>
+                      <label className="adm-field">Empty State Heading<input value={draft.emptyCasesTitle} onChange={(e) => setDraft({ ...draft, emptyCasesTitle: e.target.value })} /></label>
+                    </div>
+                    <label className="adm-field">Empty State Message<textarea rows={2} value={draft.emptyCasesText} onChange={(e) => setDraft({ ...draft, emptyCasesText: e.target.value })} /></label>
+                    <div className="adm-two">
+                      <label className="adm-field">Story Heading<input value={draft.storyTitle} onChange={(e) => setDraft({ ...draft, storyTitle: e.target.value })} /></label>
+                      <label className="adm-field">Features Heading<input value={draft.featuresTitle} onChange={(e) => setDraft({ ...draft, featuresTitle: e.target.value })} /></label>
+                      <label className="adm-field">QR Tags Heading<input value={draft.tagsTitle} onChange={(e) => setDraft({ ...draft, tagsTitle: e.target.value })} /></label>
+                      <label className="adm-field">QR Tags Button<input value={draft.tagsCtaLabel} onChange={(e) => setDraft({ ...draft, tagsCtaLabel: e.target.value })} /></label>
+                    </div>
+                    <label className="adm-field">QR Tags Subtext<textarea rows={2} value={draft.tagsSubtext} onChange={(e) => setDraft({ ...draft, tagsSubtext: e.target.value })} /></label>
+                    <label className="adm-field">Footer Big Headline<input value={draft.footerHeadline} onChange={(e) => setDraft({ ...draft, footerHeadline: e.target.value })} /></label>
+                  </section>
+                </div>
+              )}
+
+              {showSub("sections") && (
+                <div className="adm-grid">
+                  <section className="adm-card">
+                    <h2>Announcement Banner & Maintenance</h2>
+                    <label className="adm-toggle">
+                      <div><b>Announcement Banner</b><span>Show live notice on the main website</span></div>
+                      <input type="checkbox" checked={draft.bannerEnabled} onChange={(e) => setDraft({ ...draft, bannerEnabled: e.target.checked })} />
+                    </label>
+                    <label className="adm-field">Banner Text<input value={draft.bannerText} onChange={(e) => setDraft({ ...draft, bannerText: e.target.value })} placeholder="Exam week: check Academic Block desk daily." /></label>
+                    <div className="adm-two">
+                      <label className="adm-field">Banner Placement
+                        <select value={draft.bannerPlacement} onChange={(e) => setDraft({ ...draft, bannerPlacement: e.target.value as AppSettings["bannerPlacement"] })}>
+                          <option value="hero">Inside Hero copy</option>
+                          <option value="top">Full-width Top Bar</option>
+                        </select>
+                      </label>
+                      <label className="adm-field">Banner Style
+                        <select value={draft.bannerTone} onChange={(e) => setDraft({ ...draft, bannerTone: e.target.value as AppSettings["bannerTone"] })}>
+                          <option value="accent">Theme Accent</option>
+                          <option value="amber">Amber Alert</option>
+                          <option value="mint">Mint Info</option>
+                          <option value="neutral">Subtle Neutral</option>
+                        </select>
+                      </label>
+                      <label className="adm-field">Link Label (optional)<input value={draft.bannerLinkLabel} onChange={(e) => setDraft({ ...draft, bannerLinkLabel: e.target.value })} placeholder="Open QR tags" /></label>
+                      <label className="adm-field">Link URL (optional)<input value={draft.bannerLinkUrl} onChange={(e) => setDraft({ ...draft, bannerLinkUrl: e.target.value })} placeholder="/tags or https://..." /></label>
+                    </div>
+                    <label className="adm-toggle">
+                      <div><b>Maintenance Mode</b><span>Shows full-screen Maintenance page and pauses reports, claims, and QR tags</span></div>
+                      <input type="checkbox" checked={draft.maintenanceMode} onChange={(e) => setDraft({ ...draft, maintenanceMode: e.target.checked })} />
+                    </label>
+                    <label className="adm-field">Maintenance Message<input value={draft.maintenanceMessage} onChange={(e) => setDraft({ ...draft, maintenanceMessage: e.target.value })} /></label>
+                  </section>
+
+                  <section className="adm-card">
+                    <h2>Homepage Section Visibility</h2>
+                    <p className="sub">Show or hide any section on the main page immediately without touching code.</p>
+                    <label className="adm-toggle"><div><b>LED Marquee Ticker</b><span>Scrolling highlight bar below hero</span></div><input type="checkbox" checked={draft.showMarquee} onChange={(e) => setDraft({ ...draft, showMarquee: e.target.checked })} /></label>
+                    <label className="adm-toggle"><div><b>3D Campus Retrace</b><span>Interactive map & building pills</span></div><input type="checkbox" checked={draft.showRetrace} onChange={(e) => setDraft({ ...draft, showRetrace: e.target.checked })} /></label>
+                    <label className="adm-toggle"><div><b>Torch Showcase</b><span>Interactive flashlight reveal section</span></div><input type="checkbox" checked={draft.showTorch} onChange={(e) => setDraft({ ...draft, showTorch: e.target.checked })} /></label>
+                    <label className="adm-toggle"><div><b>How It Works Story</b><span>Step-by-step calculator story</span></div><input type="checkbox" checked={draft.showStory} onChange={(e) => setDraft({ ...draft, showStory: e.target.checked })} /></label>
+                    <label className="adm-toggle"><div><b>QR Tags Promo</b><span>Light banner promoting printable stickers</span></div><input type="checkbox" checked={draft.showTagsSection} onChange={(e) => setDraft({ ...draft, showTagsSection: e.target.checked })} /></label>
+                    <label className="adm-toggle"><div><b>Features List Section</b><span>“What can you do here?” grid</span></div><input type="checkbox" checked={draft.showFeaturesSection} onChange={(e) => setDraft({ ...draft, showFeaturesSection: e.target.checked })} /></label>
+                    <label className="adm-toggle"><div><b>Open Features by Default</b><span>Start the features list expanded</span></div><input type="checkbox" checked={draft.featuresOpenDefault} onChange={(e) => setDraft({ ...draft, featuresOpenDefault: e.target.checked })} /></label>
+                    <label className="adm-toggle"><div><b>Show ⌘K Shortcut Badge</b><span>Quick-jump key hint inside hero search</span></div><input type="checkbox" checked={draft.showHeroKbd} onChange={(e) => setDraft({ ...draft, showHeroKbd: e.target.checked })} /></label>
+                  </section>
+                </div>
+              )}
+
+              {showSub("rules") && (
+                <div className="adm-grid">
+                  <section className="adm-card">
+                    <h2>Feature Flags & Rate Limits</h2>
+                    <label className="adm-toggle">
+                      <div><b>Allow New Reports</b><span>Students can post Lost & Found reports</span></div>
+                      <input type="checkbox" checked={draft.allowNewReports} onChange={(e) => setDraft({ ...draft, allowNewReports: e.target.checked })} />
+                    </label>
+                    <label className="adm-toggle">
+                      <div><b>Allow Claims</b><span>Students can submit ownership claims</span></div>
+                      <input type="checkbox" checked={draft.allowClaims} onChange={(e) => setDraft({ ...draft, allowClaims: e.target.checked })} />
+                    </label>
+                    <label className="adm-toggle">
+                      <div><b>Allow QR Tag Creation</b><span>Students can generate new printable QR tags</span></div>
+                      <input type="checkbox" checked={draft.allowQrTags} onChange={(e) => setDraft({ ...draft, allowQrTags: e.target.checked })} />
+                    </label>
+                    <div className="adm-two">
+                      <label className="adm-field">Max claim tries<input type="number" min={1} max={10} value={draft.maxClaimAttempts} onChange={(e) => setDraft({ ...draft, maxClaimAttempts: Number(e.target.value) })} /></label>
+                      <label className="adm-field">Reports / hour<input type="number" min={1} max={200} value={draft.rateLimitReportsPerHour} onChange={(e) => setDraft({ ...draft, rateLimitReportsPerHour: Number(e.target.value) })} /></label>
+                      <label className="adm-field">Searches / min<input type="number" min={5} max={500} value={draft.rateLimitSearchesPerMin} onChange={(e) => setDraft({ ...draft, rateLimitSearchesPerMin: Number(e.target.value) })} /></label>
+                      <label className="adm-field">QR tags / hour<input type="number" min={1} max={200} value={draft.rateLimitQrPerHour} onChange={(e) => setDraft({ ...draft, rateLimitQrPerHour: Number(e.target.value) })} /></label>
+                    </div>
+                  </section>
+
+                  <section className="adm-card">
+                    <h2>CLIP Matching Thresholds</h2>
+                    <p className="sub">Tune how strictly on-device photo and text matching scores potential matches. Lower = more matches, higher = stricter precision.</p>
+                    <div className="adm-two">
+                      <label className="adm-field">Text→Photo min ({draft.matchPhotoThreshold})<input type="number" step={0.005} min={0.05} max={0.5} value={draft.matchPhotoThreshold} onChange={(e) => setDraft({ ...draft, matchPhotoThreshold: Number(e.target.value) })} /></label>
+                      <label className="adm-field">Strong alert min ({draft.matchStrongThreshold})<input type="number" step={0.005} min={0.08} max={0.6} value={draft.matchStrongThreshold} onChange={(e) => setDraft({ ...draft, matchStrongThreshold: Number(e.target.value) })} /></label>
+                      <label className="adm-field">Photo→Photo min ({draft.matchLookThreshold})<input type="number" step={0.01} min={0.3} max={0.98} value={draft.matchLookThreshold} onChange={(e) => setDraft({ ...draft, matchLookThreshold: Number(e.target.value) })} /></label>
+                    </div>
+                  </section>
+                </div>
+              )}
+
+              {showSub("tickers") && (
+                <div className="adm-grid">
+                  <section className="adm-card">
+                    <h2>QR Scan Location Presets</h2>
+                    <p className="sub">One preset button per line. Shown on <code>/t/:token</code> when a finder scans a sticker.</p>
+                    <label className="adm-field">Presets<textarea rows={7} value={qrPresetsText} onChange={(e) => setQrPresetsText(e.target.value)} /></label>
+                  </section>
+                  <section className="adm-card">
+                    <h2>LED Ticker Phrases</h2>
+                    <p className="sub">One pair per line as <code>Lead | Accent</code>. Displayed in the scrolling banner.</p>
+                    <label className="adm-field">Ticker lines<textarea rows={7} value={ledText} onChange={(e) => setLedText(e.target.value)} /></label>
+                    <div className="adm-ticker-preview" aria-label="Ticker preview">
+                      {ledText.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 4).map((line, i) => {
+                        const [a, ...rest] = line.split("|");
+                        return <span key={i}>{a?.trim()} <em>{rest.join("|").trim()}</em></span>;
+                      })}
+                    </div>
+                  </section>
+                </div>
+              )}
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* ============ LIVE PREVIEW ============ */}
         {tab === "preview" && (
@@ -1010,23 +1206,63 @@ export function AdminPanel({ onConfigChanged, toast, displayName }: { onConfigCh
             <label className="adm-field">Details<textarea rows={2} value={editing.details} onChange={(e) => setEditing({ ...editing, details: e.target.value })} /></label>
             <label className="adm-field">Hidden clue (private)<input value={editing.hiddenClue} onChange={(e) => setEditing({ ...editing, hiddenClue: e.target.value })} /></label>
             <label className="adm-field">Pickup desk location<input value={editing.deskLocation} onChange={(e) => setEditing({ ...editing, deskLocation: e.target.value })} /></label>
+            <div className="adm-between">
+              <button
+                type="button"
+                className="adm-btn danger"
+                disabled={busy}
+                onClick={() => {
+                  const target = editing;
+                  setEditing(null);
+                  setDeleteTarget(target);
+                }}
+              >
+                Delete report
+              </button>
+              <div className="adm-row" style={{ justifyContent: "flex-end" }}>
+                <button className="adm-btn" onClick={() => setEditing(null)}>Cancel</button>
+                <button className="adm-btn primary" disabled={busy} onClick={async () => {
+                  const r = editing;
+                  setEditing(null);
+                  await act({
+                    action: "update-report",
+                    id: r.id,
+                    title: r.title,
+                    category: r.category,
+                    status: r.status,
+                    place: r.place,
+                    details: r.details,
+                    hiddenClue: r.hiddenClue,
+                    deskLocation: r.deskLocation,
+                  }, `${r.caseCode} updated live`);
+                }}>Save & deploy live</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Single Report Delete Confirmation Modal */}
+      {deleteTarget && (
+        <div className="adm-backdrop" role="dialog" aria-modal="true" aria-label={`Delete ${deleteTarget.caseCode}`} onClick={(e) => { if (e.target === e.currentTarget) setDeleteTarget(null); }}>
+          <div className="adm-modal">
+            <h3>Delete {deleteTarget.caseCode}?</h3>
+            <p className="sub">
+              Permanently remove <b>{deleteTarget.title}</b> ({deleteTarget.kind} · {deleteTarget.place}) along with its claims, timeline events, notifications, and stored photos.
+            </p>
             <div className="adm-row" style={{ justifyContent: "flex-end" }}>
-              <button className="adm-btn" onClick={() => setEditing(null)}>Cancel</button>
-              <button className="adm-btn primary" disabled={busy} onClick={async () => {
-                const r = editing;
-                setEditing(null);
-                await act({
-                  action: "update-report",
-                  id: r.id,
-                  title: r.title,
-                  category: r.category,
-                  status: r.status,
-                  place: r.place,
-                  details: r.details,
-                  hiddenClue: r.hiddenClue,
-                  deskLocation: r.deskLocation,
-                }, `${r.caseCode} updated live`);
-              }}>Save & deploy live</button>
+              <button className="adm-btn" onClick={() => setDeleteTarget(null)}>Cancel</button>
+              <button
+                className="adm-btn danger"
+                disabled={busy}
+                onClick={async () => {
+                  const target = deleteTarget;
+                  setDeleteTarget(null);
+                  await act({ action: "delete-report", id: target.id }, `Deleted ${target.caseCode}`);
+                }}
+              >
+                Delete permanently
+              </button>
             </div>
           </div>
         </div>

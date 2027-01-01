@@ -199,14 +199,44 @@ export const SITE_THEMES: readonly SiteThemeDef[] = [
 export const getSiteTheme = (id?: string): SiteThemeDef =>
   SITE_THEMES.find((t) => t.id === id) ?? SITE_THEMES[0];
 
+export type BannerTone = "accent" | "amber" | "mint" | "neutral";
+export type BannerPlacement = "hero" | "top";
+
 export interface AppSettings {
   siteName: string;
+  campusLabel: string;
   theme: SiteThemeId;
+  accentOverride: string;
   heroLines: [string, string, string, string];
   heroSubtext: string;
+  heroSearchPlaceholder: string;
+  boardSearchPlaceholder: string;
+  lostButtonLabel: string;
+  foundButtonLabel: string;
+  casesTitle: string;
+  emptyCasesTitle: string;
+  emptyCasesText: string;
+  storyTitle: string;
+  tagsTitle: string;
+  tagsSubtext: string;
+  tagsCtaLabel: string;
+  featuresTitle: string;
+  footerHeadline: string;
   footerCredit: string;
   bannerEnabled: boolean;
   bannerText: string;
+  bannerTone: BannerTone;
+  bannerPlacement: BannerPlacement;
+  bannerLinkLabel: string;
+  bannerLinkUrl: string;
+  showMarquee: boolean;
+  showRetrace: boolean;
+  showTorch: boolean;
+  showStory: boolean;
+  showTagsSection: boolean;
+  showFeaturesSection: boolean;
+  featuresOpenDefault: boolean;
+  showHeroKbd: boolean;
   maintenanceMode: boolean;
   maintenanceMessage: string;
   allowNewReports: boolean;
@@ -256,13 +286,42 @@ export const DEFAULT_LED_ITEMS: [string, string][] = [
 
 export const DEFAULT_SETTINGS: AppSettings = {
   siteName: "UnLost",
+  campusLabel: "ABV-IIITM Gwalior",
   theme: "petrol",
+  accentOverride: "",
   heroLines: ["Lost on", "campus.", "Found in", "private."],
   heroSubtext:
     "One lost and found for every batch and hostel at ABV-IIITM. Describe it in your own words or show us a photo, then prove it’s yours with a detail only you know.",
+  heroSearchPlaceholder: "What did you lose?",
+  boardSearchPlaceholder: "Try “something for maths”",
+  lostButtonLabel: "I lost something",
+  foundButtonLabel: "I found something",
+  casesTitle: "Latest cases",
+  emptyCasesTitle: "Nothing here yet",
+  emptyCasesText:
+    "Post it as lost and we’ll keep comparing it with every new report. You’ll get an alert when something looks like yours.",
+  storyTitle: "How a calculator gets home",
+  tagsTitle: "Tag it before you lose it",
+  tagsSubtext:
+    "Stick a QR tag on anything you’d hate to lose. Whoever finds it scans, taps where they found it, and you get the alert. They never see your name, number or room.",
+  tagsCtaLabel: "Make a tag",
+  featuresTitle: "What can you do here?",
+  footerHeadline: "Every item gets home",
   footerCredit: "Team Kinetix: Kumaresh and Komal Sharma",
   bannerEnabled: false,
   bannerText: "",
+  bannerTone: "accent",
+  bannerPlacement: "hero",
+  bannerLinkLabel: "",
+  bannerLinkUrl: "",
+  showMarquee: true,
+  showRetrace: true,
+  showTorch: true,
+  showStory: true,
+  showTagsSection: true,
+  showFeaturesSection: true,
+  featuresOpenDefault: false,
+  showHeroKbd: true,
   maintenanceMode: false,
   maintenanceMessage: "UnLost is temporarily in maintenance mode. Check back shortly.",
   allowNewReports: true,
@@ -477,6 +536,18 @@ export function resolveZoneLabel(id: string, zones?: ZoneDef[]): string {
   const found = zones?.find((z) => z.id === id);
   if (found) return found.label;
   return ZONES.find((z) => z.id === id)?.label ?? "Campus";
+}
+
+export function safeBannerUrl(input: unknown): string {
+  const s = String(input ?? "").trim().slice(0, 240);
+  if (!s) return "";
+  if (s.startsWith("/") && !s.startsWith("//")) return s;
+  try {
+    const parsed = new URL(s);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
+  } catch {
+    return "";
+  }
 }
 
 export function safeHexColor(input: unknown, fallback: string): string {
