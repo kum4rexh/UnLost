@@ -19,27 +19,19 @@ const place = (i: number) => {
   return { "--l": l, "--t": t, "--w": w, "--a": a, "--ml": ml, "--mt": mt, "--mw": mw } as React.CSSProperties;
 };
 
-/** Curated studio preview items shown only when no open Found cases exist yet. */
-const PREVIEW_ITEMS: { id: string; title: string; subtitle: string; src: string }[] = [
-  { id: "preview-calculator", title: "Scientific Calculator", subtitle: "Example · Academic Block", src: "/items/calculator.webp" },
-  { id: "preview-earbuds", title: "Wireless Earbuds", subtitle: "Example · Central Library", src: "/items/earbuds.webp" },
-  { id: "preview-keys", title: "Hostel Keys", subtitle: "Example · Aravali Hostel", src: "/items/keys.webp" },
-  { id: "preview-charger", title: "Laptop Charger", subtitle: "Example · Lecture Theatre", src: "/items/charger.webp" },
-  { id: "preview-id", title: "Student ID Card", subtitle: "Example · Main Gate Desk", src: "/items/idcard.webp" },
-];
-
-/** Found items lying in the dark. The pointer is the light; without one it wanders between them. */
-export function Torch({ items, onOpen, onFallback }: {
+/** Active campus items lying in the dark. Appears only when real open products exist; hides when empty. */
+export function Torch({ items, onOpen }: {
   items: CampusItem[];
   onOpen: (i: CampusItem) => void;
-  onFallback?: () => void;
 }) {
-  const realFound = items.filter((i) => i.kind === "Found" && i.status !== "Returned" && artSrc(i.category, i.photo)).slice(0, SPOTS.length);
-  const isPreview = realFound.length === 0;
-  const display = isPreview
-    ? PREVIEW_ITEMS.map((p) => ({ key: p.id, title: p.title, subtitle: p.subtitle, src: p.src, label: `${p.title} (${p.subtitle})`, real: undefined as CampusItem | undefined }))
-    : realFound.map((i) => ({ key: i.id, title: i.title, subtitle: `${i.place}, ${i.timeApprox}`, src: artSrc(i.category, i.photo)!, label: `${i.title}, ${i.place}. Open case ${i.caseCode}`, real: i }));
-  const count = display.length;
+  const openWithArt = items.filter((i) => i.status !== "Returned" && artSrc(i.category, i.photo));
+  const foundFirst = [
+    ...openWithArt.filter((i) => i.kind === "Found"),
+    ...openWithArt.filter((i) => i.kind !== "Found"),
+  ];
+  const lying = foundFirst.slice(0, SPOTS.length);
+  const count = lying.length;
+  const hasLost = lying.some((i) => i.kind !== "Found");
   const box = useRef<HTMLElement>(null);
   const aim = useRef({ x: 0.6, y: 0.31, until: 0 });
   const wake = useRef<() => void>(() => {});
@@ -120,43 +112,44 @@ export function Torch({ items, onOpen, onFallback }: {
     };
   }, [count]);
 
-  const art = display.map((d, n) => <Image unoptimized width={180} height={240} key={d.key} src={d.src} alt="" style={place(n)} loading="lazy" />);
-  const lit = display[hit];
+  if (!count) return null;
+  const art = lying.map((i, n) => <Image unoptimized width={180} height={240} key={i.id} src={artSrc(i.category, i.photo)!} alt="" style={place(n)} loading="lazy" />);
+  const lit = lying[hit];
 
   return (
     <section
       id="torch"
       ref={box}
       className={lit ? "hit" : ""}
-      aria-label="Items found on campus"
+      aria-label="Open items on campus"
       onPointerMove={pointer.move}
     >
       <div className="torch-dim" aria-hidden="true">{art}</div>
       <div className="torch-mask" aria-hidden="true"><div className="torch-lit">{art}</div></div>
       <div className="torch-warm" aria-hidden="true" />
-      {display.map((d, n) => (
+      {lying.map((i, n) => (
         <button
-          key={d.key}
+          key={i.id}
           className="torch-spot"
           style={place(n)}
-          aria-label={d.label}
+          aria-label={`${i.kind}: ${i.title}, ${i.place}. Open case ${i.caseCode}`}
           onFocus={(e) => {
             const s = e.currentTarget, p = s.offsetParent as HTMLElement;
             point(s.offsetLeft / p.clientWidth, s.offsetTop / p.clientHeight, 8000);
           }}
-          onClick={() => (d.real ? onOpen(d.real) : onFallback?.())}
+          onClick={() => onOpen(i)}
         />
       ))}
       <div className="torch-copy shell">
         <div>
-          <h2 className="big">Shine a light<span>Is it yours?</span></h2>
+          <h2 className="big">Shine a light<span>{hasLost ? "Seen one?" : "Is it yours?"}</span></h2>
           <p>
-            {isPreview
-              ? "Example preview while no open found cases are posted. Move the light, or report something you found to light it up live."
+            {hasLost
+              ? "Move the light over open campus reports, then tap one to open its case."
               : "These were found on campus and are waiting for their owners. Move the light, then tap one to open its case."}
           </p>
         </div>
-        <div className="torch-tell" aria-hidden="true">{lit && <><b>{lit.title}</b><span>{lit.subtitle}</span></>}</div>
+        <div className="torch-tell" aria-hidden="true">{lit && <><b>{lit.title}</b><span>{lit.kind} · {lit.place}, {lit.timeApprox}</span></>}</div>
       </div>
     </section>
   );

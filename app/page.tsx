@@ -306,7 +306,7 @@ export default function UnLostPage() {
         </section>
 
         {s.showRetrace && <Retrace items={deck} onOpen={(i) => setOpenCase(i.id)} onLost={() => startReport({ kind: "Lost" })} />}
-        {s.showTorch && <Torch items={deck} onOpen={(i) => setOpenCase(i.id)} onFallback={() => startReport({ kind: "Found" })} />}
+        {s.showTorch && <Torch items={deck} onOpen={(i) => setOpenCase(i.id)} />}
 
         {s.showStory && (
           <section id="story" aria-label="How it works">
