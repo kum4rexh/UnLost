@@ -31,7 +31,7 @@ try {
   await once(socket, "listening");
   const {port} = socket.address();
   await new Promise(resolve => socket.close(resolve));
-  dev = spawn(process.execPath, ["scripts/run-framework.mjs", "dev", "--port", String(port), "--hostname", host], {
+  dev = spawn(process.execPath, ["scripts/run-framework.mjs", "dev", "--port", String(port), "--host", host], {
     cwd: sandbox, stdio: ["ignore", "ignore", "inherit"],
     env: { ...process.env, VITE_CAMPUSFIX_TEST: "1", RESEND_API_KEY: "", MAIL_FROM: "" },
   });
