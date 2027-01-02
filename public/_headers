@@ -1,0 +1,23 @@
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/items/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/campus/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/*.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/*.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/*.svg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/*.ico
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/sw.js
+  Cache-Control: public, max-age=0, must-revalidate

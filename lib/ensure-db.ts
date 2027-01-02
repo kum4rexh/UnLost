@@ -5,6 +5,12 @@ import { demoSignIn } from "./server";
 
 let ready = false;
 let testReady = false;
+let readyPromise: Promise<void> | null = null;
+let testReadyPromise: Promise<void> | null = null;
+
+/** Bump whenever tables, columns, or indexes change so existing DBs run migrations once. */
+export const SCHEMA_VERSION_KEY = "__schema_version";
+const SCHEMA_VERSION = "2027-01-03-qr-v2";
 
 /** Columns added after the first release; existing databases get them on the next request. */
 const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
@@ -180,8 +186,36 @@ const SEED_REPORTS = [
 export async function ensureDb() {
   const testing = Boolean(testContext.getStore());
   if (testing ? testReady : ready) return;
+  const inflight = testing ? testReadyPromise : readyPromise;
+  if (inflight) return inflight;
+
+  const task = initDb(testing).finally(() => {
+    if (testing) testReadyPromise = null;
+    else readyPromise = null;
+  });
+  if (testing) testReadyPromise = task;
+  else readyPromise = task;
+  return task;
+}
+
+async function initDb(testing: boolean) {
   const db = database();
   if (!db) return;
+
+  // Fast path: 1 round-trip instead of 10+ on cold Worker starts once schema is current.
+  try {
+    const marker = await db
+      .prepare("SELECT value FROM app_settings WHERE key = ?1")
+      .bind(SCHEMA_VERSION_KEY)
+      .first<{ value: string }>();
+    if (marker?.value === SCHEMA_VERSION) {
+      if (testing) testReady = true;
+      else ready = true;
+      return;
+    }
+  } catch {
+    // Table doesn't exist yet on a fresh database; proceed with full setup.
+  }
 
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS reports (
@@ -233,15 +267,21 @@ export async function ensureDb() {
   ]);
 
   await db.batch(NEW_TABLES.map((q) => db.prepare(q)));
-  for (const table of new Set(ADDED_COLUMNS.map(([t]) => t))) {
-    const info = await db.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>();
-    const have = new Set(info.results.map((c) => c.name));
+  const tables = [...new Set(ADDED_COLUMNS.map(([t]) => t))];
+  const infos = await Promise.all(
+    tables.map((table) => db.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>())
+  );
+  const alterStmts: ReturnType<typeof db.prepare>[] = [];
+  for (let i = 0; i < tables.length; i++) {
+    const table = tables[i];
+    const have = new Set(infos[i].results.map((c) => c.name));
     for (const [t, column, type] of ADDED_COLUMNS) {
       if (t === table && !have.has(column)) {
-        await db.prepare(`ALTER TABLE ${t} ADD COLUMN ${column} ${type}`).run();
+        alterStmts.push(db.prepare(`ALTER TABLE ${t} ADD COLUMN ${column} ${type}`));
       }
     }
   }
+  if (alterStmts.length) await db.batch(alterStmts);
 
   const countRow = await db.prepare("SELECT EXISTS(SELECT 1 FROM reports) OR EXISTS(SELECT 1 FROM case_counter) AS c").first<{ c: number }>();
   if (!testing && demoSignIn() && (countRow?.c ?? 0) === 0) {
@@ -333,6 +373,10 @@ export async function ensureDb() {
        INSERT OR IGNORE INTO pilot_cases (n, route, item, query, target, outcome)
        SELECT n, CASE WHEN n <= 10 THEN 'tag' ELSE 'search' END, '', '', '', '' FROM k`
     ),
+    db.prepare(
+      `INSERT INTO app_settings (key, value, updated) VALUES (?1, ?2, ?3)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated = excluded.updated`
+    ).bind(SCHEMA_VERSION_KEY, SCHEMA_VERSION, Date.now()),
   ]);
 
   if (testing) testReady = true;

@@ -1,5 +1,5 @@
 import { env, waitUntil } from "cloudflare:workers";
-import { desc, eq, inArray, or, sql } from "drizzle-orm";
+import { desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { getDb } from "../../../db";
 import {
   adminAudit,
@@ -24,13 +24,14 @@ import {
   deleteCustomCategory,
   deleteCustomZone,
   getAppConfig,
+  invalidateConfigCache,
   resetAllSettings,
   saveSettingsPatch,
   upsertCustomCategory,
   upsertCustomZone,
 } from "../../../lib/config";
 import { ADMIN_PRESETS, getPresetResetPatch, slugId, type AppSettings } from "../../../lib/config-shared";
-import { ensureDb } from "../../../lib/ensure-db";
+import { ensureDb, SCHEMA_VERSION_KEY } from "../../../lib/ensure-db";
 import { firebaseReady } from "../../../lib/firebase-config";
 import { runLifecycle } from "../../../lib/lifecycle";
 import { canPush, sendPushBatch } from "../../../lib/push";
@@ -739,10 +740,11 @@ export async function POST(r: Request) {
           db.delete(rateLimits),
           db.delete(reports),
           db.update(caseCounter).set({ last: 0 }).where(eq(caseCounter.id, 1)),
-          db.delete(appSettings),
+          db.delete(appSettings).where(ne(appSettings.key, SCHEMA_VERSION_KEY)),
           db.delete(customCategories),
           db.delete(customZones),
         ]);
+        invalidateConfigCache();
       } else {
         await db.batch([
           db.delete(claims),

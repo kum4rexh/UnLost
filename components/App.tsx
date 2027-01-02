@@ -51,12 +51,16 @@ export function AppProvider({ children, initialConfig = DEFAULT_PUBLIC_CONFIG }:
     return () => ch.close();
   }, [reloadConfig]);
 
+  const initialLoadRef = useRef(true);
   const loadSession = useCallback(async () => {
     let resolvedEmail = "";
     try {
+      // Skip redundant /api/config fetch on first live load; SSR already injected initialConfig.
+      const fetchConfig = Boolean(testActor()) || !initialLoadRef.current;
+      initialLoadRef.current = false;
       const [s, c] = await Promise.all([
         api<Session>("/api/auth"),
-        api<PublicAppConfig>("/api/config").catch(() => null),
+        fetchConfig ? api<PublicAppConfig>("/api/config").catch(() => null) : Promise.resolve(null),
       ]);
       resolvedEmail = s.email;
       setSession(s);

@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, ne } from "drizzle-orm";
 import { getDb } from "../db";
 import { appSettings, customCategories, customZones } from "../db/schema";
 import { CATEGORIES, MAIN_ZONES, ZONES } from "./campus";
@@ -24,7 +24,17 @@ import {
 } from "./config-shared";
 
 const OBJECT_KINDS: CustomObjectKind[] = ["building", "dome", "kiosk", "tree", "lamp", "bench", "pin"];
-import { ensureDb } from "./ensure-db";
+import { ensureDb, SCHEMA_VERSION_KEY } from "./ensure-db";
+import { testContext } from "./test-context";
+
+const CONFIG_CACHE_TTL_MS = 10_000;
+const configCache = new Map<string, { value: PublicAppConfig; expires: number }>();
+
+const cacheKey = () => (testContext.getStore() ? "test" : "live");
+
+export function invalidateConfigCache() {
+  configCache.delete(cacheKey());
+}
 
 const clamp = (n: unknown, min: number, max: number, fallback: number) => {
   const v = Number(n);
@@ -218,8 +228,12 @@ export function sanitizeSettingsPatch(patch: Partial<Record<keyof AppSettings, u
   return out;
 }
 
-/** Reads merged live settings, categories and zones from D1 with safe fallback to defaults. */
+/** Reads merged live settings, categories and zones from D1 with short isolate caching and safe fallback. */
 export async function getAppConfig(): Promise<PublicAppConfig> {
+  const key = cacheKey();
+  const hit = configCache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.value;
+
   await ensureDb();
   const db = getDb();
   try {
@@ -280,7 +294,9 @@ export async function getAppConfig(): Promise<PublicAppConfig> {
         })),
     ];
 
-    return { settings, categories, zones };
+    const result: PublicAppConfig = { settings, categories, zones };
+    configCache.set(key, { value: result, expires: Date.now() + CONFIG_CACHE_TTL_MS });
+    return result;
   } catch {
     return {
       settings: DEFAULT_SETTINGS,
@@ -308,12 +324,14 @@ export async function saveSettingsPatch(patch: Partial<Record<keyof AppSettings,
     );
     await db.batch(stmts as [typeof stmts[number], ...typeof stmts[number][]]);
   }
+  invalidateConfigCache();
   return { ...current.settings, ...clean, lastPublishedAt: now };
 }
 
 export async function resetAllSettings(): Promise<AppSettings> {
   await ensureDb();
-  await getDb().delete(appSettings);
+  await getDb().delete(appSettings).where(ne(appSettings.key, SCHEMA_VERSION_KEY));
+  invalidateConfigCache();
   return DEFAULT_SETTINGS;
 }
 
@@ -333,11 +351,13 @@ export async function upsertCustomCategory(input: { id: string; label: string; k
       target: customCategories.id,
       set: { label: input.label, keywords: input.keywords, enabled: input.enabled ? 1 : 0 },
     });
+  invalidateConfigCache();
 }
 
 export async function deleteCustomCategory(id: string) {
   await ensureDb();
   await getDb().delete(customCategories).where(eq(customCategories.id, id));
+  invalidateConfigCache();
 }
 
 export async function upsertCustomZone(input: { id: string; label: string; words: string; isMain: boolean; enabled: boolean }) {
@@ -356,9 +376,11 @@ export async function upsertCustomZone(input: { id: string; label: string; words
       target: customZones.id,
       set: { label: input.label, words: input.words, isMain: input.isMain ? 1 : 0, enabled: input.enabled ? 1 : 0 },
     });
+  invalidateConfigCache();
 }
 
 export async function deleteCustomZone(id: string) {
   await ensureDb();
   await getDb().delete(customZones).where(eq(customZones.id, id));
+  invalidateConfigCache();
 }
