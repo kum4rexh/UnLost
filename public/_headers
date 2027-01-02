@@ -7,16 +7,40 @@
 /campus/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
-/*.webp
+/0.webp
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
-/*.png
+/1.webp
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
-/*.svg
+/2.webp
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
-/*.ico
+/3.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/4.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/5.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/campus.jpg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/apple-touch-icon.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/icon-192.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/icon-512.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/favicon.svg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/favicon.ico
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /sw.js
