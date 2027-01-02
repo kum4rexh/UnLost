@@ -140,13 +140,43 @@ export async function downloadCasePoster(item: CampusItem, siteName: string, cam
   ctx.fill();
   ctx.clip();
 
-  const imgSrc = item.photo || `/items/${item.category === "id" ? "idcard" : item.category}.jpg`;
-  const img = await loadImage(imgSrc);
-  if (img) {
-    const scale = Math.max(imgW / img.width, imgH / img.height);
+  const STUDIO_CATEGORIES: Record<string, string> = {
+    calculator: "/items/calculator.webp",
+    earbuds: "/items/earbuds.webp",
+    keys: "/items/keys.webp",
+    charger: "/items/charger.webp",
+    id: "/items/idcard.webp",
+  };
+  const imgSrc = item.photo || STUDIO_CATEGORIES[item.category] || "";
+  const img = imgSrc ? await loadImage(imgSrc) : null;
+  if (img && img.width > 0 && img.height > 0) {
+    // Ambient blurred backdrop fills the wide box without harsh sidebars
+    ctx.save();
+    if ("filter" in ctx) {
+      ctx.filter = "blur(24px) saturate(1.1)";
+    }
+    const bgScale = Math.max(imgW / img.width, imgH / img.height) * 1.12;
+    const bgW = img.width * bgScale;
+    const bgH = img.height * bgScale;
+    ctx.drawImage(img, imgX + (imgW - bgW) / 2, imgY + (imgH - bgH) / 2, bgW, bgH);
+    ctx.restore();
+    ctx.fillStyle = "rgba(6, 12, 16, 0.56)";
+    ctx.fillRect(imgX, imgY, imgW, imgH);
+
+    // Full product photo fitted completely uncropped (contain)
+    const pad = 16;
+    const fitW = imgW - pad * 2;
+    const fitH = imgH - pad * 2;
+    const scale = Math.min(fitW / img.width, fitH / img.height);
     const dw = img.width * scale;
     const dh = img.height * scale;
     ctx.drawImage(img, imgX + (imgW - dw) / 2, imgY + (imgH - dh) / 2, dw, dh);
+  } else {
+    ctx.fillStyle = t.mute;
+    ctx.font = "600 30px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("No photo attached", imgX + imgW / 2, imgY + imgH / 2 + 10);
+    ctx.textAlign = "left";
   }
   ctx.restore();
   ctx.strokeStyle = "rgba(239,236,228,0.16)";
@@ -154,7 +184,7 @@ export async function downloadCasePoster(item: CampusItem, siteName: string, cam
   roundRect(ctx, imgX, imgY, imgW, imgH, 28);
   ctx.stroke();
 
-  if (!item.photo) {
+  if (!item.photo && img) {
     ctx.fillStyle = t.mute;
     ctx.font = "500 22px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
     ctx.fillText("Illustrative icon — verify details inside the app", 96, imgY + imgH + 34);
