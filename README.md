@@ -115,7 +115,7 @@
   <tr>
     <td width="73%" align="center" valign="bottom">
       <img src="docs/screenshots/hero-desktop.png" alt="UnLost Desktop Hero" width="100%" />
-      <br /><sub><b>Desktop (1280×800)</b> — Ambient teal-to-ember hero, instant keyword &amp; photo search, direct reporting</sub>
+      <br /><sub><b>Desktop (1280×800)</b> — Obsidian &amp; Amber hero, instant keyword &amp; photo search, direct reporting</sub>
     </td>
     <td width="27%" align="center" valign="bottom">
       <img src="docs/screenshots/mobile-hero.png" alt="UnLost Mobile Hero" width="100%" />
