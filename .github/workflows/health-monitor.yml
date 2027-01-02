@@ -1,0 +1,43 @@
+name: Health Monitor
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+jobs:
+  check-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check live endpoints
+        run: |
+          check_url() {
+            url="$1"
+            for attempt in 1 2; do
+              body="$(mktemp)"
+              code="$(curl -sS -o "$body" -w '%{http_code}' --max-time 15 "$url" || echo 000)"
+              if [ "$code" = "200" ]; then
+                if [ "$url" = "https://unlost.abv-iiitm.workers.dev/api/health" ]; then
+                  node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); if(!j.ok||!j.db) process.exit(1);' "$body" && { rm -f "$body"; return 0; }
+                elif [ "$url" = "https://unlost.abv-iiitm.workers.dev/api/config" ]; then
+                  node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); if(!j.settings||!j.settings.siteName) process.exit(1);' "$body" && { rm -f "$body"; return 0; }
+                else
+                  rm -f "$body"
+                  return 0
+                fi
+              fi
+              rm -f "$body"
+              if [ "$attempt" = "1" ]; then
+                sleep 5
+              fi
+            done
+            echo "::error::Health check failed for $url (HTTP $code)"
+            return 1
+          }
+
+          failed=0
+          check_url "https://unlost.abv-iiitm.workers.dev/" || failed=1
+          check_url "https://unlost.abv-iiitm.workers.dev/api/health" || failed=1
+          check_url "https://unlost.abv-iiitm.workers.dev/api/config" || failed=1
+          exit "$failed"

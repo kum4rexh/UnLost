@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [UnLost]
+  pull_request:
+    branches: [UnLost]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.13.0"
+          cache: "npm"
+
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - run: npx eslint --max-warnings=0 app components lib worker
+      - run: npm run test:auth
+      - run: npm run build
+      - run: npm run test:admin
+      - run: npm run test:recovery
