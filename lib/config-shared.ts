@@ -367,7 +367,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   featuresOpenDefault: false,
   showHeroKbd: true,
   maintenanceMode: false,
-  maintenanceMessage: "UnLost is temporarily in maintenance mode. Check back shortly.",
+  maintenanceMessage: "UnLost is temporarily unavailable for maintenance. Check back shortly — everything you reported stays safe.",
   allowNewReports: true,
   allowClaims: true,
   allowQrTags: true,

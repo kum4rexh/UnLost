@@ -126,7 +126,7 @@ export function MaintenanceScreen({
 
           <div className="mnt-console">
             <p className="mnt-msg">
-              {message || `${label} is temporarily in maintenance mode. Check back shortly.`}
+              {message || `${label} is temporarily unavailable for maintenance. Check back shortly — everything you reported stays safe.`}
             </p>
 
             <div className="mnt-metrics">
