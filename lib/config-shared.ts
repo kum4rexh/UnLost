@@ -333,7 +333,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   campusLabel: "ABV-IIITM Gwalior",
   theme: "petrol",
   accentOverride: "",
-  heroLines: ["Lost on", "campus.", "Found in", "private."],
+  heroLines: ["Lost on", "campus.", "Found in", "one place."],
   heroSubtext:
     "One lost and found for every batch and hostel at ABV-IIITM. Describe it in your own words or show us a photo, then prove it’s yours with a detail only you know.",
   heroSearchPlaceholder: "What did you lose?",

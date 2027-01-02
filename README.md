@@ -1,11 +1,11 @@
 <div align="center">
 
 <a href="https://unlost.abv-iiitm.workers.dev/">
-  <img src="docs/assets/social-preview.png" alt="UnLost — Lost on campus. Found in private." width="100%" />
+  <img src="docs/assets/social-preview.png" alt="UnLost — Lost on campus. Found in one place." width="100%" />
 </a>
 
 <br />
-<img src="docs/assets/headings/hero-title.svg" alt="UnLost — Lost on campus. Found in private." width="760" />
+<img src="docs/assets/headings/hero-title.svg" alt="UnLost — Lost on campus. Found in one place." width="760" />
 <br />
 
 ### 🌐 **Visit Live:** [https://unlost.abv-iiitm.workers.dev/](https://unlost.abv-iiitm.workers.dev/)
