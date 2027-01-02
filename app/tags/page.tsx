@@ -1,11 +1,13 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { useApp } from "../../components/app-context";
 import { Header } from "../../components/Header";
 import { QrCode } from "../../components/QrCode";
 import type { TagView } from "../../lib/campus";
-import { ago, api, messageOf, useLoad } from "../../lib/client";
+import { ago, api, apiPath, messageOf, useLoad } from "../../lib/client";
+import "../t/[token]/scan.css";
 
 const STARTER_PACK_LABELS = [
   "Keys",
@@ -84,7 +86,7 @@ export default function TagsPage() {
       <Header />
       <main className="page shell">
         <h1 className="big">QR tags</h1>
-        <p className="page-sub">Print one, stick it on, forget about it. If someone finds it they scan, tap a place, and you hear about it.</p>
+        <p className="page-sub">Print one, stick it on, forget about it. If someone finds it they scan, send a quick note, and you hear about it.</p>
         <form className="inline make" onSubmit={make}>
           <label className="field">What’s it for?<input required maxLength={50} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Earbud case" /></label>
           <button className="pill spark small" disabled={!ready} aria-busy={!ready}>Make a tag</button>
@@ -122,7 +124,34 @@ export default function TagsPage() {
                   }}>{t.active ? "Switch off" : "Switch on"}</button>
                   <a className="link" href={linkFor(t)} target="_blank" rel="noreferrer">See what finders see</a>
                 </div>
-                {t.scans.length > 0 && <ol className="trail">{t.scans.map((s, i) => <li key={i}><span>{s.location}</span><time>{ago(s.created)}</time></li>)}</ol>}
+                {t.scans.length > 0 && (
+                  <ol className="trail">
+                    {t.scans.map((s) => (
+                      <li key={s.id} className="tag-scan-item">
+                        <div className="tag-scan-row">
+                          <span>{s.location}</span>
+                          <time>{ago(s.created)}</time>
+                        </div>
+                        {(s.zone || s.contact) && (
+                          <div className="tag-scan-meta">
+                            {s.zone && <span className="tag-scan-pill">{s.zone}</span>}
+                            {s.contact && <span className="tag-scan-pill">Contact: {s.contact}</span>}
+                          </div>
+                        )}
+                        {s.hasPhoto && (
+                          <Image
+                            unoptimized
+                            width={140}
+                            height={140}
+                            className="tag-scan-photo"
+                            src={apiPath(`/api/qr?alertPhoto=${encodeURIComponent(s.id)}`)}
+                            alt="Photo sent by the finder"
+                          />
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                )}
               </div>
             </article>
           ))}

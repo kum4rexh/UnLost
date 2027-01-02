@@ -61,6 +61,9 @@ export const qrAlerts = sqliteTable("qr_alerts", {
   tagId: text("tag_id").notNull(),
   tagCode: text("tag_code").notNull(),
   location: text("location").notNull(),
+  zone: text("zone").notNull().default(""),
+  contact: text("contact").notNull().default(""),
+  photo: text("photo").notNull().default(""),
   created: integer("created").notNull(),
 });
 

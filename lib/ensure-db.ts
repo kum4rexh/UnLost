@@ -17,6 +17,9 @@ const ADDED_COLUMNS: [table: string, column: string, type: string][] = [
   ["claims", "evidence", "TEXT NOT NULL DEFAULT ''"],
   ["sessions", "via", "TEXT NOT NULL DEFAULT 'demo'"],
   ["qr_tags", "token", "TEXT NOT NULL DEFAULT ''"],
+  ["qr_alerts", "zone", "TEXT NOT NULL DEFAULT ''"],
+  ["qr_alerts", "contact", "TEXT NOT NULL DEFAULT ''"],
+  ["qr_alerts", "photo", "TEXT NOT NULL DEFAULT ''"],
 ];
 
 const NEW_TABLES = [

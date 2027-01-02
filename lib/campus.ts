@@ -128,7 +128,14 @@ export interface TagView {
   token: string;
   label: string;
   active: boolean;
-  scans: { location: string; created: number }[];
+  scans: {
+    id: string;
+    location: string;
+    zone?: string;
+    contact?: string;
+    hasPhoto?: boolean;
+    created: number;
+  }[];
 }
 
 export interface Note {
