@@ -1,4 +1,5 @@
 import handler from "vinext/server/fetch-handler";
+import { runHealthMonitor } from "../lib/health-monitor";
 import { runLifecycle } from "../lib/lifecycle";
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -159,12 +160,22 @@ const worker = {
     }
   },
 
-  async scheduled(_controller: ScheduledController, _env: Cloudflare.Env, ctx: ExecutionContext) {
+  async scheduled(controller: ScheduledController, _env: Cloudflare.Env, ctx: ExecutionContext) {
     ctx.waitUntil(
-      runLifecycle()
-        .then((r) => console.log("[lifecycle] completed:", JSON.stringify(r)))
-        .catch((err) => console.warn("[lifecycle] failed:", err))
+      runHealthMonitor()
+        .then((h) => {
+          if (h.ok) console.log("[health] ok:", JSON.stringify(h));
+          else console.error("[health] degraded:", JSON.stringify(h));
+        })
+        .catch((err) => console.error("[health] monitor error:", err))
     );
+    if (controller.cron === "0 9 * * *" || !controller.cron) {
+      ctx.waitUntil(
+        runLifecycle()
+          .then((r) => console.log("[lifecycle] completed:", JSON.stringify(r)))
+          .catch((err) => console.warn("[lifecycle] failed:", err))
+      );
+    }
   },
 };
 

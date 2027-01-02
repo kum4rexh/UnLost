@@ -29,30 +29,50 @@ export function apiPath(url: string) {
   return "/api/admin/sandbox?" + parsed.searchParams;
 }
 
-/** JSON request with a timeout that throws the server's own message on failure. */
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+
+/** JSON request with timeout and one safe retry for transient GET failures. */
 export async function api<T = { ok: true; message?: string }>(url: string, method = "GET", body?: unknown, timeoutMs = 20_000): Promise<T> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  let res: Response;
-  try {
-    res = await fetch(apiPath(url), {
-      method,
-      headers: body ? { "Content-Type": "application/json" } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    });
-  } catch (e) {
-    if (e instanceof DOMException && e.name === "AbortError") {
-      throw new Error("Request timed out. Check your connection and try again.");
+  const isGet = method.toUpperCase() === "GET";
+  const maxAttempts = isGet ? 2 : 1;
+  const target = apiPath(url);
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let res: Response;
+    try {
+      res = await fetch(target, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+        signal: controller.signal,
+      });
+    } catch (e) {
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 450));
+        continue;
+      }
+      if (e instanceof DOMException && e.name === "AbortError") {
+        throw new Error("Request timed out. Check your connection and try again.");
+      }
+      throw new Error("Can’t reach UnLost. Check your connection and try again.");
+    } finally {
+      clearTimeout(timer);
     }
-    throw new Error("Can’t reach UnLost. Check your connection and try again.");
-  } finally {
-    clearTimeout(timer);
+
+    if (res.status === 204) return undefined as T;
+    if (isGet && attempt < maxAttempts && RETRYABLE_STATUSES.has(res.status)) {
+      await new Promise((r) => setTimeout(r, 450));
+      continue;
+    }
+
+    const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+    if (!res.ok) throw new Error(data.error || "Something went wrong. Try again.");
+    return data;
   }
-  if (res.status === 204) return undefined as T;
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error || "Something went wrong. Try again.");
-  return data;
+
+  throw new Error("Something went wrong. Try again.");
 }
 
 export const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Try again.");

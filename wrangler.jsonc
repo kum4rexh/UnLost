@@ -17,7 +17,7 @@
     }
   ],
   "triggers": {
-    "crons": ["0 9 * * *"]
+    "crons": ["0 9 * * *", "*/30 * * * *"]
   },
   "vars": {
     "VAPID_SUBJECT": "mailto:bcs_2026052@iiitm.ac.in"
