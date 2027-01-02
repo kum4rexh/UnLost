@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MAX_CLAIM_ATTEMPTS, type CampusItem, type CaseDetail, type ClaimView } from "../lib/campus";
 import { ago, api, apiPath, messageOf, useLoad } from "../lib/client";
 import { downloadCasePoster } from "../lib/poster";
@@ -21,7 +21,28 @@ const STATUS: Record<string, string> = {
 };
 
 const CASE_CACHE_TTL_MS = 30_000;
+const LIVE_POLL_MS = 4_000;
 const caseDetailCache = new Map<string, { detail: CaseDetail; at: number }>();
+
+function detailSignature(d: CaseDetail): string {
+  const { item, claims, events } = d;
+  const claimSig = claims
+    .map((c) => `${c.id}:${c.status}:${c.codeChecked ? 1 : 0}:${c.deskLocation ?? ""}:${c.hasEvidence ? 1 : 0}:${c.thanked ? 1 : 0}:${c.pickupCode ?? ""}`)
+    .join("|");
+  const eventSig = events.map((e) => `${e.created}:${e.note}`).join("|");
+  return `${item.status}|${item.title}|${item.place}|${item.details}|${item.photo}|${d.deskLocation ?? ""}|${d.hiddenClue ?? ""}#${claimSig}#${eventSig}`;
+}
+
+function broadcastCaseUpdate(caseId: string) {
+  if (typeof BroadcastChannel === "undefined") return;
+  try {
+    const ch = new BroadcastChannel("unlost-case");
+    ch.postMessage({ id: caseId, at: Date.now() });
+    ch.close();
+  } catch {
+    // ignore
+  }
+}
 
 export function CaseSheet({ id, initialItem, onClose, onChanged }: {
   id: string;
@@ -52,20 +73,90 @@ export function CaseSheet({ id, initialItem, onClose, onChanged }: {
   const [error, setError] = useState("");
   const newest = notes[0]?.id;
 
-  const load = useCallback(async () => {
+  const sigRef = useRef<string>("");
+  const loadedOnceRef = useRef<boolean>(false);
+  const inFlightRef = useRef<boolean>(false);
+  const onChangedRef = useRef(onChanged);
+  const toastRef = useRef(toast);
+
+  useEffect(() => {
+    onChangedRef.current = onChanged;
+    toastRef.current = toast;
+  }, [onChanged, toast]);
+
+  useEffect(() => {
+    sigRef.current = "";
+    loadedOnceRef.current = false;
+  }, [id, email]);
+
+  const load = useCallback(async (opts?: { silent?: boolean; announce?: boolean }) => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     try {
       const fresh = await api<CaseDetail>(`/api/items?id=${encodeURIComponent(id)}`);
       caseDetailCache.set(`${email}|${id}`, { detail: fresh, at: Date.now() });
-      setData(fresh);
+      const nextSig = detailSignature(fresh);
+      const isFirst = !loadedOnceRef.current;
+      const changed = !isFirst && sigRef.current !== "" && nextSig !== sigRef.current;
+      sigRef.current = nextSig;
+      loadedOnceRef.current = true;
+      if (!opts?.silent || changed || isFirst) {
+        setData(fresh);
+      }
+      if (changed && opts?.silent) {
+        onChangedRef.current();
+        if (opts.announce) toastRef.current("Case updated");
+      }
+      setError("");
     } catch (e) {
-      setError(messageOf(e));
+      const msg = messageOf(e);
+      if (/not found|removed|404/i.test(msg)) {
+        caseDetailCache.delete(`${email}|${id}`);
+        onChangedRef.current();
+      }
+      if (!opts?.silent) setError(msg);
     } finally {
+      inFlightRef.current = false;
       setLoadingDetail(false);
     }
   }, [id, email]);
 
-  // Reload immediately when the case, the viewer or their alerts change
+  // Reload immediately when the case, viewer, or latest alert changes
   useLoad(load, `${email} ${newest}`);
+
+  // Keep the open case live-synced while visible, plus instant cross-tab updates
+  useEffect(() => {
+    const silentCheck = (announce = true) => {
+      if (!document.hidden) void load({ silent: true, announce });
+    };
+
+    const timer = setInterval(() => silentCheck(true), LIVE_POLL_MS);
+
+    const onWake = () => {
+      if (!document.hidden) silentCheck(false);
+    };
+    document.addEventListener("visibilitychange", onWake);
+    window.addEventListener("focus", onWake);
+
+    let channel: BroadcastChannel | undefined;
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        channel = new BroadcastChannel("unlost-case");
+        channel.onmessage = (ev: MessageEvent<{ id?: string }>) => {
+          if (ev.data?.id === id) silentCheck(true);
+        };
+      } catch {
+        channel = undefined;
+      }
+    }
+
+    return () => {
+      if (timer) clearInterval(timer);
+      document.removeEventListener("visibilitychange", onWake);
+      window.removeEventListener("focus", onWake);
+      channel?.close();
+    };
+  }, [id, load]);
 
   /** Runs one change, reports the result, then refreshes the case. */
   const act = async (url: string, method: string, body: unknown, done?: string) => {
@@ -76,6 +167,7 @@ export function CaseSheet({ id, initialItem, onClose, onChanged }: {
       toast(res?.message ?? done ?? "Saved");
       await load();
       onChanged();
+      broadcastCaseUpdate(id);
       return true;
     } catch (e) {
       setError(messageOf(e));
@@ -395,7 +487,12 @@ function Thank({ onSend }: { onSend: (note: string) => Promise<boolean> }) {
 function Finder({ data, act }: { data: CaseDetail; act: Act }) {
   const { item, claims } = data;
   const [desk, setDesk] = useState(data.deskLocation ?? "");
+  const [prevDesk, setPrevDesk] = useState(data.deskLocation ?? "");
   const [code, setCode] = useState("");
+  if ((data.deskLocation ?? "") !== prevDesk) {
+    setPrevDesk(data.deskLocation ?? "");
+    if (desk === prevDesk) setDesk(data.deskLocation ?? "");
+  }
   const closed = item.status === "Returned";
   const pickupSaved = Boolean(data.deskLocation?.trim()) && desk.trim() === data.deskLocation;
   const hasPass = claims.some((c) => c.status === "Approved");
